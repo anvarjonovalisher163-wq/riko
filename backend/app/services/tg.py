@@ -25,11 +25,11 @@ async def call(method: str, token: str | None = None, **params) -> dict | list |
     return data["result"]
 
 
-async def send_sticker(chat_id: int, mood: str) -> None:
+async def send_sticker(chat_id: int, mood: str, **extra) -> None:
     """Send one of Riko's stickers (frontend/public/riko/<mood>.webp). Best effort: never raises."""
     url = f"{get_settings().public_base_url.rstrip('/')}/riko/{mood}.webp"
     try:
-        await call("sendSticker", chat_id=chat_id, sticker=url)
+        await call("sendSticker", chat_id=chat_id, sticker=url, **extra)
     except Exception as e:  # noqa: BLE001 - a missing sticker must not break the reply
         log.info("sticker %s not sent: %s", mood, e)
 
