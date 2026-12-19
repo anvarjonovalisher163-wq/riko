@@ -4,7 +4,7 @@
 	request_body {
 		max_size 10MB
 	}
-	reverse_proxy 127.0.0.1:8000 {
+	reverse_proxy 127.0.0.1:{$RIKO_PORT} {
 		# chat answers stream as server-sent events; site building can take minutes
 		flush_interval -1
 		transport http {

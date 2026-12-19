@@ -7,6 +7,12 @@ set -euo pipefail
 
 DOMAIN="${1:?Usage: sudo bash deploy/install.sh your.domain}"
 APP=/opt/riko
+# Port for uvicorn (localhost only). 8000 unless something else already uses it.
+PORT="${RIKO_PORT:-8000}"
+if ss -tln | grep -q ":$PORT " && ! systemctl is-active --quiet riko; then PORT=8010; fi
+# If nginx already serves 80/443 (other sites on this server), add Riko to it instead of installing Caddy.
+if systemctl is-active --quiet nginx; then PROXY=nginx; else PROXY=caddy; fi
+echo "Domen: $DOMAIN  port: $PORT  proxy: $PROXY"
 [ "$(id -u)" = 0 ] || { echo "sudo bilan ishga tushiring"; exit 1; }
 [ -f "$APP/backend/requirements.txt" ] || { echo "Kod $APP da topilmadi"; exit 1; }
 
@@ -20,8 +26,10 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
   apt-get install -y -qq nodejs
 fi
 
-echo "==> 3/7 Caddy (HTTPS)"
-if ! command -v caddy >/dev/null; then
+echo "==> 3/7 HTTPS ($PROXY)"
+if [ "$PROXY" = nginx ]; then
+  apt-get install -y -qq certbot python3-certbot-nginx
+elif ! command -v caddy >/dev/null; then
   curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt > /etc/apt/sources.list.d/caddy-stable.list
   apt-get update -qq && apt-get install -y -qq caddy
@@ -66,16 +74,30 @@ chmod 600 "$ENV"
 chown -R riko:riko "$APP"
 
 echo "==> 6/7 Xizmatlar"
-cp "$APP/deploy/riko.service" /etc/systemd/system/riko.service
-mkdir -p /etc/systemd/system/caddy.service.d
-printf '[Service]\nEnvironment=RIKO_DOMAIN=%s\n' "$DOMAIN" > /etc/systemd/system/caddy.service.d/riko.conf
-cp "$APP/deploy/Caddyfile" /etc/caddy/Caddyfile
+sed "s/--port 8000/--port $PORT/" "$APP/deploy/riko.service" > /etc/systemd/system/riko.service
 command -v ufw >/dev/null && ufw status | grep -q active && ufw allow 80,443/tcp || true
 systemctl daemon-reload
-systemctl enable --now riko
-systemctl restart riko caddy
+systemctl enable riko
+systemctl restart riko
 sleep 3
-curl -fsS http://127.0.0.1:8000/api/health >/dev/null && echo "Riko ishlayapti"
+curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null && echo "Riko ishlayapti (port $PORT)"
+
+if [ "$PROXY" = nginx ]; then
+  # own file for this domain only; other sites are left untouched
+  sed -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__PORT__/$PORT/g" "$APP/deploy/nginx-http.conf" > /etc/nginx/sites-available/riko
+  ln -sf /etc/nginx/sites-available/riko /etc/nginx/sites-enabled/riko
+  nginx -t && systemctl reload nginx
+  if [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
+    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect
+  fi
+  nginx -t && systemctl reload nginx
+else
+  mkdir -p /etc/systemd/system/caddy.service.d
+  printf '[Service]\nEnvironment=RIKO_DOMAIN=%s\nEnvironment=RIKO_PORT=%s\n' "$DOMAIN" "$PORT" > /etc/systemd/system/caddy.service.d/riko.conf
+  cp "$APP/deploy/Caddyfile" /etc/caddy/Caddyfile
+  systemctl daemon-reload
+  systemctl restart caddy
+fi
 
 echo "==> 7/7 Telegram botni ulash"
 for i in 1 2 3 4 5 6; do
