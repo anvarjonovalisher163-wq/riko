@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .. import billing
 from ..config import get_settings, load_prompt
-from ..llm import claude
+from ..llm import claude, free
 from ..models import Reminder, User, utcnow
 from . import tg
 
@@ -111,11 +111,14 @@ async def fire(db: Session, r: Reminder) -> None:
         return
     when = local_now(user).strftime("%Y-%m-%d %H:%M, %A")
     try:
-        answer = await claude.complete(
-            get_settings().model_lite, load_prompt("reminder_agent.txt"),
-            f"Hozirgi vaqt (foydalanuvchi mintaqasi): {when}\n\nVazifa: {r.text}",
-            max_tokens=4000, effort="low", tools=[claude.WEB_SEARCH_TOOL],
-        )
+        task = f"Hozirgi vaqt (foydalanuvchi mintaqasi): {when}\n\nVazifa: {r.text}"
+        if get_settings().anthropic_api_key:
+            answer = await claude.complete(
+                get_settings().model_lite, load_prompt("reminder_agent.txt"), task,
+                max_tokens=4000, effort="low", tools=[claude.WEB_SEARCH_TOOL],
+            )
+        else:   # free model: no web search, so live data (rates, news) may be missing
+            answer = await free.complete(load_prompt("reminder_agent.txt"), task)
     except Exception as e:  # noqa: BLE001 — any provider failure: refund and send the plain text
         log.exception("agent reminder %s failed: %s", r.id, e)
         billing.refund(db, user, taken, "reminder")

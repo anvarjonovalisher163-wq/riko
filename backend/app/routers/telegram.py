@@ -79,7 +79,7 @@ async def handle_group_mention(msg: dict) -> None:
     if not group_replies.allow(chat_id):
         return
     who = (msg.get("from") or {}).get("first_name") or ""
-    text, sticker = group_replies.pick_reply(msg.get("text") or msg.get("caption") or "", who)
+    text, sticker = await group_replies.answer(msg.get("text") or msg.get("caption") or "", who)
     reply = {"reply_parameters": {"message_id": msg["message_id"], "allow_sending_without_reply": True}}
     try:
         await tg.send_message(chat_id, text, **reply)

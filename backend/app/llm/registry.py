@@ -2,12 +2,13 @@
 from dataclasses import dataclass
 
 from ..config import get_settings
+from . import free
 
 
 @dataclass(frozen=True)
 class ChatModel:
     key: str            # lite | gpt | pro | max
-    provider: str       # anthropic | openai
+    provider: str       # anthropic | openai | free
     model_id: str
     label: str
     tagline: str
@@ -17,6 +18,9 @@ class ChatModel:
 
 def all_models() -> list[ChatModel]:
     s = get_settings()
+    if not s.anthropic_api_key and free.enabled():
+        # no paid Claude key: the free model becomes Riko Lite, the only chat tier
+        return [ChatModel("lite", "free", free.config()[2], "Riko Lite", "Tez, kundalik ishlar uchun", "chat_lite")]
     models = [
         ChatModel("lite", "anthropic", s.model_lite, "Riko Lite", "Tez, kundalik ishlar uchun",
                   "chat_lite", "low"),

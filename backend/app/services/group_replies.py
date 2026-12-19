@@ -9,7 +9,7 @@ import re
 import time
 from functools import lru_cache
 
-from ..config import BACKEND_DIR
+from ..config import BACKEND_DIR, get_settings
 
 NAME = re.compile(r"(?<![a-z0-9_])(riko|рико)", re.IGNORECASE)
 COOLDOWN_SECONDS = 8          # at most one answer per chat in this window, against spam loops
@@ -47,3 +47,24 @@ def allow(chat_id: int, now: float | None = None) -> bool:
         return False
     _last_reply[chat_id] = now
     return True
+
+
+GROUP_SYSTEM = (
+    "Sen Riko — o'zbek tilidagi quvnoq AI yordamchisan. Seni Telegram guruhida yoki kanal izohida "
+    "nomingni aytib chaqirishdi. Qisqa javob ber: 1-3 gap, do'stona, foydali. Savol qaysi tilda "
+    "bo'lsa, o'sha tilda javob ber (odatda o'zbekcha). Siyosat, haqorat va shaxsiy ma'lumotlarga "
+    "aralashma. Uzun ishlar (sayt, rasm, eslatma) uchun foydalanuvchini shaxsiy chatga taklif qil."
+)
+
+
+async def answer(text: str, name: str) -> tuple[str, str | None]:
+    """AI reply when free AI is configured; fixed replies otherwise or on any error."""
+    from ..llm import free   # local import: keeps this module light for tests
+    rule_text, sticker = pick_reply(text, name)
+    if not (get_settings().group_ai_replies and free.enabled()):
+        return rule_text, sticker
+    try:
+        ai = await free.complete(GROUP_SYSTEM, f"{name or 'Foydalanuvchi'} yozdi: {text}", max_tokens=400)
+    except Exception:  # noqa: BLE001 - rate limits on free tiers are normal
+        return rule_text, sticker
+    return (ai[:1500] if ai else rule_text), sticker

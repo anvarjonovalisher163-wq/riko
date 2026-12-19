@@ -50,6 +50,15 @@ class Settings(BaseSettings):
     image_model: str = "gpt-image-1"
     image_quality: str = "medium"     # low | medium | high
 
+    # --- Free AI (optional): any OpenAI-compatible free tier ---
+    # provider: gemini | groq | openrouter | custom (then set free_ai_base_url)
+    free_ai_provider: str = "gemini"
+    free_ai_api_key: str = ""
+    free_ai_model: str = ""           # empty = provider default (see llm/free.py)
+    free_ai_base_url: str = ""
+    # answer mentions in groups with the free AI (falls back to fixed replies)
+    group_ai_replies: bool = True
+
     # --- Video (Replicate) ---
     replicate_api_token: str = ""
     video_model: str = "minimax/video-01"   # owner/name on replicate.com

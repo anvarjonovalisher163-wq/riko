@@ -27,7 +27,7 @@ from .. import billing
 from ..config import get_settings, load_prompt
 from ..models import Dialog, Generation, Message, Project, Reminder, User, utcnow
 from ..services import imagegen, reminders, sites, videogen
-from . import claude
+from . import claude, free
 from .registry import ChatModel, get_model
 
 log = logging.getLogger(__name__)
@@ -336,9 +336,10 @@ async def run_turn(db: Session, user: User, dialog: Dialog, user_text: str) -> A
 
     if not rows:
         dialog.title = (user_text.strip().splitlines() or ["Suhbat"])[0][:60]
-    _save(db, dialog, "user", {"role": "user", "content": user_text}, model.provider,
+    tag = "anthropic" if model.provider == "anthropic" else "openai"   # history format
+    _save(db, dialog, "user", {"role": "user", "content": user_text}, tag,
           text=user_text, visible=True)
-    _save(db, dialog, "system", {"role": "system", "content": _time_note(user)}, model.provider)
+    _save(db, dialog, "system", {"role": "system", "content": _time_note(user)}, tag)
 
     ctx = ToolContext(db, user)
     produced = False
@@ -447,7 +448,7 @@ async def _run_anthropic(db: Session, dialog: Dialog, model: ChatModel, ctx: Too
 
 
 async def _run_openai(db: Session, dialog: Dialog, model: ChatModel, ctx: ToolContext) -> AsyncIterator[dict]:
-    client = openai.AsyncOpenAI(api_key=get_settings().openai_api_key)
+    client = free.client() if model.provider == "free" else openai.AsyncOpenAI(api_key=get_settings().openai_api_key)
     tools = openai_tools()
     scratch: list[dict] = []   # this turn's tool-call messages
     for _ in range(MAX_STEPS):
