@@ -51,6 +51,19 @@ Testlar: `cd backend && python -m pytest -q`
 
 ## Serverga o'rnatish (Ubuntu)
 
+### Tez yo'l: bitta buyruq
+
+Domen (masalan DuckDNS) server IP'siga qaratilgan, 80 va 443 portlar ochiq bo'lsa:
+
+```bash
+sudo git clone https://github.com/anvarjonovalisher163-wq/riko /opt/riko
+sudo bash /opt/riko/deploy/install.sh rikoss.duckdns.org
+```
+
+Skript Node, Caddy (HTTPS sertifikatini o'zi oladi), Python muhitini o'rnatadi, frontendni yig'adi, kalitlarni so'raydi (ular faqat serverdagi `.env` ga yoziladi), xizmatni ishga tushiradi va botni ulaydi. Yangilash: `cd /opt/riko && sudo git pull && sudo bash deploy/install.sh rikoss.duckdns.org`.
+
+### Qo'lda (nginx bilan)
+
 1. Domen (masalan `riko.example.uz`) A-yozuvini serverga qarating. Telegram mini ilovalari faqat HTTPS bilan ishlaydi.
 2. Kodni `/opt/riko` ga joylang, `riko` foydalanuvchisini yarating, `.venv` va `pip install -r backend/requirements.txt` qiling.
 3. `cd frontend && npm ci && npm run build` — backend `frontend/dist` ni o'zi xizmat qiladi.

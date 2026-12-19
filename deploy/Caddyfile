@@ -1,0 +1,14 @@
+# Caddy gets and renews the HTTPS certificate by itself (ports 80 and 443 must be open).
+{$RIKO_DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 10MB
+	}
+	reverse_proxy 127.0.0.1:8000 {
+		# chat answers stream as server-sent events; site building can take minutes
+		flush_interval -1
+		transport http {
+			read_timeout 600s
+		}
+	}
+}
