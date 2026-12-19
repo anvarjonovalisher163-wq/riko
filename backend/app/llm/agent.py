@@ -323,6 +323,13 @@ async def run_turn(db: Session, user: User, dialog: Dialog, user_text: str) -> A
     if model.key not in billing.allowed_models(user):
         model = get_model("lite")
 
+    s = get_settings()
+    if (model.provider == "anthropic" and not s.anthropic_api_key) or \
+            (model.provider == "free" and not free.enabled()) or \
+            (model.provider == "openai" and not s.openai_api_key):
+        yield {"type": "error", "message": "AI hali ulanmagan: serverda AI kaliti sozlanmagan."}
+        return
+
     rows = _history(db, dialog)
     if len(rows) >= get_settings().dialog_max_messages:
         yield {"type": "error", "message": "Bu suhbat juda uzun bo'ldi. Yangi suhbat oching."}

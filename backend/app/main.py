@@ -12,6 +12,9 @@ from .db import init_db
 from .routers import chat, me, payments, projects, public, reminders, studio, telegram
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# httpx logs full request URLs at INFO, and Telegram URLs contain the bot token
+for _noisy in ("httpx", "httpcore"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 settings = get_settings()
 
 

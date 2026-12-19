@@ -4,6 +4,8 @@
 #   sudo bash /opt/riko/deploy/install.sh rikoss.duckdns.org
 # Safe to run again: it updates the code build and keeps an existing .env.
 set -euo pipefail
+# git refuses a repo owned by another user (riko) unless it is marked safe
+git config --global --add safe.directory /opt/riko 2>/dev/null || true
 
 DOMAIN="${1:?Usage: sudo bash deploy/install.sh your.domain}"
 APP=/opt/riko

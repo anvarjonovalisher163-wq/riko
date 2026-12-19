@@ -46,3 +46,16 @@ def test_group_answer_uses_ai_and_falls_back(monkeypatch):
     monkeypatch.setattr(free, "complete", boom)
     text, sticker = asyncio.run(group_replies.answer("Riko rahmat", "Ali"))
     assert sticker == "thanks" and text != "AI javobi"
+
+
+def test_no_ai_key_gives_clear_message(db, monkeypatch):
+    from app.deps import get_or_create_user
+    from app.llm import agent
+    from app.models import Dialog
+    settings_with(monkeypatch, anthropic_api_key="", free_ai_api_key="")
+    u = get_or_create_user(db, {"id": 5, "first_name": "A"})
+    d = Dialog(user_id=u.id, title="t")
+    db.add(d)
+    db.commit()
+    text, _ = asyncio.run(agent.run_turn_collect(db, u, d, "salom"))
+    assert "AI hali ulanmagan" in text
