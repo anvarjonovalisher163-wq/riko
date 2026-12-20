@@ -80,3 +80,13 @@ Skript Node, Caddy (HTTPS sertifikatini o'zi oladi), Python muhitini o'rnatadi, 
 - Ovozli xabarlarni matnga aylantirish, PDF va rasmlarni tahlil qilish (Claude'ga fayl yuborish).
 - Integratsiyalar: Gmail, Google Calendar, Notion (OAuth).
 - Click/Payme orqali to'lov (Stars'dan tashqari).
+
+## Riko premium emoji
+
+Bot xabarlarida stiker o'rniga matn ichida Riko emojilari chiqadi. To'plamni yasash (bir marta):
+
+```
+cd /opt/riko/backend && sudo -u riko ../.venv/bin/python -m scripts.make_emoji_pack
+```
+
+Emojilar ko'rinishi uchun bot egasida Telegram Premium bo'lishi kerak (Bot API 9.4). Premium bo'lmasa, oddiy emoji chiqadi.

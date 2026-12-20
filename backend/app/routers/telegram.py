@@ -15,11 +15,11 @@ log = logging.getLogger(__name__)
 router = APIRouter(tags=["telegram"])
 
 WELCOME = (
-    "Salom, {name}! Men Riko — shaxsiy AI yordamchingizman.\n\n"
-    "• Eslataman: «ertaga 9:00 da dori ichishni eslat»\n"
-    "• Har tong kurs yoki ob-havoni yuboraman\n"
-    "• Rasm va video yarataman\n"
-    "• Sayt, taqdimot va Telegram bot yasab beraman\n\n"
+    "Salom, {name}! [[hello]] Men Riko — shaxsiy AI yordamchingizman.\n\n"
+    "[[checklist]] Eslataman: «ertaga 9:00 da dori ichishni eslat»\n"
+    "[[coffee]] Har tong kurs yoki ob-havoni yuboraman\n"
+    "[[idea]] Rasm va video yarataman\n"
+    "[[coding]] Sayt, taqdimot va Telegram bot yasab beraman\n\n"
     "Shu yerga yozing yoki ilovani oching 👇"
 )
 
@@ -65,8 +65,7 @@ async def webhook(secret: str, request: Request, background: BackgroundTasks,
         finally:
             db.close()
         if user:
-            await tg.send_sticker(user.tg_id, "trophy")
-            await tg.send_message(user.tg_id, f"✅ To'lov qabul qilindi. {text}")
+            await tg.send_rich(user.tg_id, f"[[trophy]] To'lov qabul qilindi. {text} [[celebration]]")
         return {"ok": True}
 
     if msg.get("text"):
@@ -79,12 +78,10 @@ async def handle_group_mention(msg: dict) -> None:
     if not group_replies.allow(chat_id):
         return
     who = (msg.get("from") or {}).get("first_name") or ""
-    text, sticker = await group_replies.answer(msg.get("text") or msg.get("caption") or "", who)
+    text = await group_replies.answer(msg.get("text") or msg.get("caption") or "", who)
     reply = {"reply_parameters": {"message_id": msg["message_id"], "allow_sending_without_reply": True}}
     try:
-        await tg.send_message(chat_id, text, **reply)
-        if sticker:
-            await tg.send_sticker(chat_id, sticker)
+        await tg.send_rich(chat_id, text, **reply)
     except tg.TelegramError as e:
         log.warning("group reply failed in %s: %s", chat_id, e)
 
@@ -97,16 +94,14 @@ async def handle_text(msg: dict) -> None:
     try:
         user = get_or_create_user(db, tg_user)
         if text.startswith("/start") or text.startswith("/app"):
-            if text.startswith("/start"):
-                await tg.send_sticker(chat_id, "hello")
-            await tg.send_message(chat_id, WELCOME.format(name=user.first_name or "do'stim"),
-                                  reply_markup=open_app_markup())
+            await tg.send_rich(chat_id, WELCOME.format(name=user.first_name or "do'stim"),
+                               reply_markup=open_app_markup())
             return
         if text.startswith("/new"):
             db.query(Dialog).filter(Dialog.user_id == user.id, Dialog.source == "telegram").update(
                 {"source": "telegram_old"})
             db.commit()
-            await tg.send_message(chat_id, "Yangi suhbat boshlandi.")
+            await tg.send_rich(chat_id, "[[notes]] Yangi suhbat boshlandi.")
             return
         dialog = (db.query(Dialog).filter(Dialog.user_id == user.id, Dialog.source == "telegram")
                   .order_by(Dialog.id.desc()).first())

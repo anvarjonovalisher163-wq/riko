@@ -117,6 +117,11 @@ for i in 1 2 3 4 5 6; do
   echo "HTTPS sertifikat kutilmoqda..."; sleep 10
 done
 (cd "$APP/backend" && sudo -u riko "$APP/.venv/bin/python" -m scripts.setup_bot)
+# Riko premium emoji pack (once; needs ADMIN_IDS and that admin's /start in the bot)
+if [ ! -f "$APP/data/riko_emoji.json" ] && grep -q '^ADMIN_IDS=[0-9]' "$APP/.env"; then
+  (cd "$APP/backend" && sudo -u riko "$APP/.venv/bin/python" -m scripts.make_emoji_pack) \
+    || echo "Emoji to'plami yasalmadi: keyinroq qo'lda ishga tushiring (README)."
+fi
 
 echo
 echo "Tayyor! Telegram'da botingizga /start yozing."

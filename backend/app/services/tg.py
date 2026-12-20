@@ -25,13 +25,28 @@ async def call(method: str, token: str | None = None, **params) -> dict | list |
     return data["result"]
 
 
-async def send_sticker(chat_id: int, mood: str, **extra) -> None:
-    """Send one of Riko's stickers (frontend/public/riko/<mood>.webp). Best effort: never raises."""
-    url = f"{get_settings().public_base_url.rstrip('/')}/riko/{mood}.webp"
+async def upload(method: str, files: dict, token: str | None = None, **params) -> dict:
+    """Multipart call (file uploads)."""
+    token = token or get_settings().bot_token
+    async with httpx.AsyncClient(timeout=60) as client:
+        r = await client.post(f"{API}/bot{token}/{method}", data=params, files=files)
+    data = r.json()
+    if not data.get("ok"):
+        raise TelegramError(data.get("description") or f"{method} failed")
+    return data["result"]
+
+
+async def send_rich(chat_id: int, text: str, **extra) -> None:
+    """Send plain text where [[mood]] marks a Riko premium emoji (see riko_emoji)."""
+    from . import riko_emoji
+
+    html = riko_emoji.rich(text)
     try:
-        await call("sendSticker", chat_id=chat_id, sticker=url, **extra)
-    except Exception as e:  # noqa: BLE001 - a missing sticker must not break the reply
-        log.info("sticker %s not sent: %s", mood, e)
+        await call("sendMessage", chat_id=chat_id, text=html[:4096], parse_mode="HTML", **extra)
+    except TelegramError as e:
+        # e.g. custom emoji not allowed for this bot: resend with ordinary emoji
+        log.info("rich message fell back to plain emoji: %s", e)
+        await call("sendMessage", chat_id=chat_id, text=riko_emoji.plain(html)[:4096], parse_mode="HTML", **extra)
 
 
 async def send_message(chat_id: int, text: str, token: str | None = None, **extra) -> None:

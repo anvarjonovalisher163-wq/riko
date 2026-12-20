@@ -32,13 +32,21 @@ def is_addressed(msg: dict, bot_username: str) -> bool:
     return bool(NAME.search(text))
 
 
+def with_emoji(reply: str, mood: str | None) -> str:
+    """Put the rule's Riko emoji in the reply unless the reply already places one."""
+    if not mood or "[[" in reply:
+        return reply
+    return f"{reply} [[{mood}]]"
+
+
 def pick_reply(text: str, name: str, rng: random.Random | None = None) -> tuple[str, str | None]:
-    """Return (reply text, sticker mood or None) for a message that addressed Riko."""
+    """Return (reply text with [[mood]] emoji tokens, the rule's mood) for a message that addressed Riko."""
     rng = rng or random
     low = f" {text.lower()} "
     data = _rules()
     rule = next((r for r in data["rules"] if any(k in low for k in r["keywords"])), data["fallback"])
-    return rng.choice(rule["replies"]).format(name=name or "do'stim"), rule.get("sticker")
+    mood = rule.get("emoji")
+    return with_emoji(rng.choice(rule["replies"]).format(name=name or "do'stim"), mood), mood
 
 
 def allow(chat_id: int, now: float | None = None) -> bool:
@@ -57,14 +65,16 @@ GROUP_SYSTEM = (
 )
 
 
-async def answer(text: str, name: str) -> tuple[str, str | None]:
-    """AI reply when free AI is configured; fixed replies otherwise or on any error."""
+async def answer(text: str, name: str) -> str:
+    """Reply text with [[mood]] emoji tokens: AI when free AI is configured, fixed replies otherwise or on error."""
     from ..llm import free   # local import: keeps this module light for tests
-    rule_text, sticker = pick_reply(text, name)
+    rule_text, mood = pick_reply(text, name)
     if not (get_settings().group_ai_replies and free.enabled()):
-        return rule_text, sticker
+        return rule_text
     try:
         ai = await free.complete(GROUP_SYSTEM, f"{name or 'Foydalanuvchi'} yozdi: {text}", max_tokens=400)
     except Exception:  # noqa: BLE001 - rate limits on free tiers are normal
-        return rule_text, sticker
-    return (ai[:1500] if ai else rule_text), sticker
+        return rule_text
+    if not ai:
+        return rule_text
+    return with_emoji(ai[:1500].replace("[[", "[").replace("]]", "]"), mood)

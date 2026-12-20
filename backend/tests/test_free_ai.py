@@ -38,14 +38,14 @@ def test_group_answer_uses_ai_and_falls_back(monkeypatch):
         return "AI javobi"
 
     monkeypatch.setattr(free, "complete", ok)
-    assert asyncio.run(group_replies.answer("Riko rahmat", "Ali")) == ("AI javobi", "thanks")
+    assert asyncio.run(group_replies.answer("Riko rahmat", "Ali")) == "AI javobi [[thanks]]"
 
     async def boom(*a, **k):
         raise RuntimeError("429")
 
     monkeypatch.setattr(free, "complete", boom)
-    text, sticker = asyncio.run(group_replies.answer("Riko rahmat", "Ali"))
-    assert sticker == "thanks" and text != "AI javobi"
+    text = asyncio.run(group_replies.answer("Riko rahmat", "Ali"))
+    assert text != "AI javobi [[thanks]]" and "[[" in text
 
 
 def test_no_ai_key_gives_clear_message(db, monkeypatch):

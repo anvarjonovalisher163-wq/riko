@@ -31,14 +31,14 @@ def test_fire_text_reminder_reschedules(db, monkeypatch):
     async def fake_send(chat_id, text, **kw):
         sent.append((chat_id, text))
 
-    monkeypatch.setattr(tg, "send_message", fake_send)
+    monkeypatch.setattr(tg, "send_rich", fake_send)
     u = get_or_create_user(db, {"id": 12})
     r = Reminder(user_id=u.id, text="Suv ich", next_run_at=utcnow() - timedelta(minutes=1), interval_minutes=120)
     once = Reminder(user_id=u.id, text="Dori", next_run_at=utcnow() - timedelta(minutes=1))
     db.add_all([r, once])
     db.commit()
     assert asyncio.run(reminders.run_due(db)) == 2
-    assert sorted(t for _, t in sent) == ["⏰ Dori", "⏰ Suv ich"]
+    assert sorted(t for _, t in sent) == ["[[checklist]] Dori", "[[checklist]] Suv ich"]
     assert r.active and r.next_run_at > utcnow() and not once.active
 
 

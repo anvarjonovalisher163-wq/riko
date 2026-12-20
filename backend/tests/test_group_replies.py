@@ -45,14 +45,10 @@ def test_cooldown():
 def test_webhook_replies_in_group_only_when_addressed(client, monkeypatch):
     sent = []
 
-    async def fake_send(chat_id, text, token=None, **extra):
+    async def fake_call(method, token=None, chat_id=None, text=None, **extra):
         sent.append((chat_id, text, extra))
 
-    async def fake_sticker(chat_id, mood, **extra):
-        sent.append((chat_id, f"sticker:{mood}", extra))
-
-    monkeypatch.setattr(tg, "send_message", fake_send)
-    monkeypatch.setattr(tg, "send_sticker", fake_sticker)
+    monkeypatch.setattr(tg, "call", fake_call)
     group_replies._last_reply.clear()
 
     client.post("/tg/hook-secret", headers=HOOK, json={"update_id": 1, "message": gmsg("oddiy gap", chat=-1)})
@@ -62,5 +58,35 @@ def test_webhook_replies_in_group_only_when_addressed(client, monkeypatch):
     r = client.post("/tg/hook-secret", headers=HOOK, json={"update_id": 3, "message": gmsg("Riko salom", mid=9, chat=-2)})
     assert r.status_code == 200
     assert sent[0][0] == -2 and sent[0][2]["reply_parameters"]["message_id"] == 9
-    assert sent[1][1] == "sticker:hello"
+    assert len(sent) == 1 and sent[0][2]["parse_mode"] == "HTML" and "[[" not in sent[0][1]
     assert telegram.handle_group_mention  # exported for background tasks
+
+
+def test_rich_text_uses_premium_emoji_with_fallback(monkeypatch):
+    import asyncio
+
+    from app.services import riko_emoji
+
+    monkeypatch.setattr(riko_emoji, "ids", lambda: {})
+    assert riko_emoji.rich("Salom <b> [[hello]]") == "Salom &lt;b&gt; 👋"
+    monkeypatch.setattr(riko_emoji, "ids", lambda: {"hello": "5368324170671202286"})
+    html = riko_emoji.rich("Salom [[hello]] [[nope]]")
+    assert html == 'Salom <tg-emoji emoji-id="5368324170671202286">👋</tg-emoji> ✨'
+    assert riko_emoji.plain(html) == "Salom 👋 ✨"
+
+    calls = []
+
+    async def fake_call(method, token=None, **p):
+        calls.append(p["text"])
+        if "tg-emoji" in p["text"]:
+            raise tg.TelegramError("custom emoji not allowed")
+
+    monkeypatch.setattr(tg, "call", fake_call)
+    asyncio.run(tg.send_rich(1, "Salom [[hello]]"))
+    assert calls == ['Salom <tg-emoji emoji-id="5368324170671202286">👋</tg-emoji>', "Salom 👋"]
+
+
+def test_rule_replies_carry_emoji():
+    rng = random.Random(3)
+    text, mood = group_replies.pick_reply("Riko rahmat!", "Ali", rng)
+    assert mood == "thanks" and "[[" in text

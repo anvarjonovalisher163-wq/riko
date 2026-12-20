@@ -1,36 +1,138 @@
 {
-  "_izoh": "Guruh va kanal izohlarida Riko nomi tilga olinganda AI'siz beriladigan javoblar. Birinchi mos kelgan qoida ishlaydi. keywords: xabarda shu so'zlardan biri bo'lsa. replies: shulardan biri tasodifiy tanlanadi. {name} - yozgan odamning ismi. sticker: public/riko/<nom>.webp (ixtiyoriy).",
-  "rules": [
-    {"keywords": ["salom", "assalomu", "assalom", "hello", "hi ", "привет", "здравствуйте"],
-     "replies": ["Va alaykum assalom, {name}! 👋", "Salom, {name}! Qalaysiz?", "Assalomu alaykum, {name}! Riko shu yerda 😊"],
-     "sticker": "hello"},
-    {"keywords": ["rahmat", "raxmat", "tashakkur", "спасибо", "thanks"],
-     "replies": ["Arzimaydi, {name}! 🤗", "Doim xizmatdaman!", "Sizga ham rahmat, {name}!"],
-     "sticker": "thanks"},
-    {"keywords": ["xayr", "ko'rishguncha", "korishguncha", "пока", "bye"],
-     "replies": ["Xayr, {name}! Yana kutaman 👋", "Ko'rishguncha!"],
-     "sticker": "goodbye"},
-    {"keywords": ["qalaysan", "qalesan", "ishlar qalay", "yaxshimisan", "как дела"],
-     "replies": ["Zo'r, {name}! Siz-chi?", "Yaxshi, rahmat! Kod yozib o'tiribman 😄"],
-     "sticker": "coding"},
-    {"keywords": ["kimsan", "nimasan", "nima qila olasan", "nima qilasan", "кто ты"],
-     "replies": ["Men Riko — AI yordamchiman. Eslatma qo'yaman, rasm chizaman, sayt va bot yasayman. Menga shaxsiyda yozing!"],
-     "sticker": "like"},
-    {"keywords": ["zo'r", "zor", "ajoyib", "molodets", "молодец", "super", "klass"],
-     "replies": ["Rahmat, {name}! 😎", "Hehe, bilaman 😎"],
-     "sticker": "cool_like"},
-    {"keywords": ["yordam", "help", "помощь"],
-     "replies": ["Albatta yordam beraman, {name}! Menga shaxsiyda yozing, u yerda hamma imkoniyatlarim bor."],
-     "sticker": "idea"},
-    {"keywords": ["yaxshi ko'raman", "yaxshi koraman", "sevaman", "люблю"],
-     "replies": ["Men ham sizni, {name}! ❤️"],
-     "sticker": "love"},
-    {"keywords": ["tabrik", "muborak", "tug'ilgan kun", "поздравляю"],
-     "replies": ["Tabriklayman! 🎉", "Muborak bo'lsin! 🥳"],
-     "sticker": "celebration"}
-  ],
-  "fallback": {
-    "replies": ["Labbay, {name}? 🙂", "Ha, {name}, eshitaman!", "Riko shu yerda! Batafsil gaplashish uchun menga shaxsiyda yozing."],
-    "sticker": "thinking"
+ "_izoh": "Guruh va kanal izohlarida Riko nomi tilga olinganda AI'siz beriladigan javoblar. Birinchi mos kelgan qoida ishlaydi. keywords: xabarda shu so'zlardan biri bo'lsa. replies: shulardan biri tasodifiy tanlanadi. {name} - yozgan odamning ismi. [[nom]] - matn ichidagi Riko premium emojisi (public/riko/<nom>.webp pozasi). emoji: javobda [[...]] bo'lmasa, oxiriga qo'shiladigan poza (AI javobiga ham).",
+ "rules": [
+  {
+   "keywords": [
+    "salom",
+    "assalomu",
+    "assalom",
+    "hello",
+    "hi ",
+    "привет",
+    "здравствуйте"
+   ],
+   "replies": [
+    "Va alaykum assalom, {name}! [[hello]]",
+    "Salom, {name}! Qalaysiz?",
+    "Assalomu alaykum, {name}! Riko shu yerda [[like]]"
+   ],
+   "emoji": "hello"
+  },
+  {
+   "keywords": [
+    "rahmat",
+    "raxmat",
+    "tashakkur",
+    "спасибо",
+    "thanks"
+   ],
+   "replies": [
+    "Arzimaydi, {name}! [[thanks]]",
+    "Doim xizmatdaman!",
+    "Sizga ham rahmat, {name}!"
+   ],
+   "emoji": "thanks"
+  },
+  {
+   "keywords": [
+    "xayr",
+    "ko'rishguncha",
+    "korishguncha",
+    "пока",
+    "bye"
+   ],
+   "replies": [
+    "Xayr, {name}! Yana kutaman [[goodbye]]",
+    "Ko'rishguncha!"
+   ],
+   "emoji": "goodbye"
+  },
+  {
+   "keywords": [
+    "qalaysan",
+    "qalesan",
+    "ishlar qalay",
+    "yaxshimisan",
+    "как дела"
+   ],
+   "replies": [
+    "Zo'r, {name}! Siz-chi?",
+    "Yaxshi, rahmat! Kod yozib o'tiribman [[coding]]"
+   ],
+   "emoji": "coding"
+  },
+  {
+   "keywords": [
+    "kimsan",
+    "nimasan",
+    "nima qila olasan",
+    "nima qilasan",
+    "кто ты"
+   ],
+   "replies": [
+    "Men Riko — AI yordamchiman. Eslatma qo'yaman, rasm chizaman, sayt va bot yasayman. Menga shaxsiyda yozing!"
+   ],
+   "emoji": "like"
+  },
+  {
+   "keywords": [
+    "zo'r",
+    "zor",
+    "ajoyib",
+    "molodets",
+    "молодец",
+    "super",
+    "klass"
+   ],
+   "replies": [
+    "Rahmat, {name}! [[cool_like]]",
+    "Hehe, bilaman [[cool_like]]"
+   ],
+   "emoji": "cool_like"
+  },
+  {
+   "keywords": [
+    "yordam",
+    "help",
+    "помощь"
+   ],
+   "replies": [
+    "Albatta yordam beraman, {name}! Menga shaxsiyda yozing, u yerda hamma imkoniyatlarim bor."
+   ],
+   "emoji": "idea"
+  },
+  {
+   "keywords": [
+    "yaxshi ko'raman",
+    "yaxshi koraman",
+    "sevaman",
+    "люблю"
+   ],
+   "replies": [
+    "Men ham sizni, {name}! [[love]]"
+   ],
+   "emoji": "love"
+  },
+  {
+   "keywords": [
+    "tabrik",
+    "muborak",
+    "tug'ilgan kun",
+    "поздравляю"
+   ],
+   "replies": [
+    "Tabriklayman! [[celebration]]",
+    "Muborak bo'lsin! [[celebration]]"
+   ],
+   "emoji": "celebration"
   }
+ ],
+ "fallback": {
+  "replies": [
+   "Labbay, {name}? 🙂",
+   "Ha, {name}, eshitaman!",
+   "Riko shu yerda! Batafsil gaplashish uchun menga shaxsiyda yozing."
+  ],
+  "emoji": "thinking"
+ }
 }

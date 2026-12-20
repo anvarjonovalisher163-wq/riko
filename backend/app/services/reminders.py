@@ -101,13 +101,13 @@ async def fire(db: Session, r: Reminder) -> None:
     db.commit()
 
     if r.mode == "text":
-        await tg.send_message(user.tg_id, f"⏰ {r.text}")
+        await tg.send_rich(user.tg_id, f"[[checklist]] {r.text}")
         return
 
     try:
         taken = billing.charge(db, user, billing.COSTS["reminder_agent"], "reminder")
     except billing.InsufficientCredits:
-        await tg.send_message(user.tg_id, f"⏰ {r.text}\n\n(Kredit tugagani uchun javob tayyorlanmadi.)")
+        await tg.send_rich(user.tg_id, f"[[checklist]] {r.text}\n\n(Kredit tugagani uchun javob tayyorlanmadi.)")
         return
     when = local_now(user).strftime("%Y-%m-%d %H:%M, %A")
     try:
@@ -123,7 +123,7 @@ async def fire(db: Session, r: Reminder) -> None:
         log.exception("agent reminder %s failed: %s", r.id, e)
         billing.refund(db, user, taken, "reminder")
         answer = ""
-    await tg.send_message(user.tg_id, f"⏰ {answer or r.text}")
+    await tg.send_rich(user.tg_id, f"[[notes]] {answer or r.text}")
 
 
 async def run_due(db: Session) -> int:
