@@ -10,8 +10,10 @@ git config --global --add safe.directory /opt/riko 2>/dev/null || true
 DOMAIN="${1:?Usage: sudo bash deploy/install.sh your.domain}"
 APP=/opt/riko
 # Port for uvicorn (localhost only). 8000 unless something else already uses it.
-PORT="${RIKO_PORT:-8000}"
-if ss -tln | grep -q ":$PORT " && ! systemctl is-active --quiet riko; then PORT=8010; fi
+# Re-runs keep the port already in riko.service; a fresh install takes 8000, or 8010 if 8000 is busy.
+PREV_PORT="$(grep -o -- '--port [0-9]*' /etc/systemd/system/riko.service 2>/dev/null | awk '{print $2}' || true)"
+PORT="${RIKO_PORT:-${PREV_PORT:-8000}}"
+if [ -z "${RIKO_PORT:-}${PREV_PORT}" ] && ss -tln | grep -q ":$PORT "; then PORT=8010; fi
 # If nginx already serves 80/443 (other sites on this server), add Riko to it instead of installing Caddy.
 if systemctl is-active --quiet nginx; then PROXY=nginx; else PROXY=caddy; fi
 echo "Domen: $DOMAIN  port: $PORT  proxy: $PROXY"
