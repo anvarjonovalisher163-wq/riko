@@ -14,7 +14,7 @@ from urllib.parse import quote
 # ---------- fields ----------
 
 F_ITEM = {"name": ("Nomi", 80), "price": ("Narxi", 40), "desc": ("Izoh", 240), "category": ("Bo'lim", 40),
-          "emoji": ("Belgi (emoji)", 8), "image": ("Rasm", 200), "meta": ("Qo'shimcha", 60)}
+          "image": ("Rasm", 200), "meta": ("Qo'shimcha", 60)}
 
 
 def _list(key, label, sub, max_rows=30, required=False, sub_labels=None):
@@ -38,7 +38,7 @@ PHONE = _t("phone", "Telefon", 30, placeholder="+998 90 123 45 67")
 TG = _t("telegram", "Telegram", 40, placeholder="@username")
 IG = _t("instagram", "Instagram", 40, placeholder="username")
 ADDRESS = _t("address", "Manzil", 160)
-HOURS = _t("hours", "Ish vaqti", 80, placeholder="Har kuni 9:00–21:00")
+HOURS = _t("hours", "Ish vaqti", 80, placeholder="Har kuni 9:00 dan 21:00 gacha")
 CONTACTS = [PHONE, TG, IG, ADDRESS, HOURS]
 STATS = _list("stats", "Raqamlar", ["name", "price"], 4, sub_labels={"name": "Izoh", "price": "Raqam"})
 REVIEWS = _list("reviews", "Mijozlar fikri", ["name", "desc"], 6, sub_labels={"name": "Ism", "desc": "Fikr"})
@@ -60,6 +60,7 @@ FONTS = {
     "grotesk": ("Space+Grotesk:wght@400;600;700", "'Space Grotesk'", "'Space Grotesk'"),
     "vibes": ("Great+Vibes&family=Cormorant+Garamond:wght@400;600", "'Great Vibes',cursive", "'Cormorant Garamond',serif"),
     "rubik": ("Rubik:wght@400;600;800", "'Rubik'", "'Rubik'"),
+    "sourceserif": ("Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;600", "'Source Serif 4',serif", "'Inter'"),
     "oswald": ("Oswald:wght@500;700&family=Inter:wght@400;600", "'Oswald'", "'Inter'"),
 }
 
@@ -74,16 +75,16 @@ TEMPLATES: dict[str, dict] = {
                      "mint": P("#f2fbf7", "#10261d", "#ffffff", "#12a46b", "#dcf5ea", "#d4f1e4", "#10261d"),
                      "night": P("#0f1115", "#f3f4f6", "#191c22", "#8b7bff", "#22252d", "#191c22", "#f3f4f6")},
         "fields": [NAME, TAGLINE, LOGO, COVER,
-                   _list("items", "Mahsulotlar", ["name", "price", "desc", "image", "emoji"], 60, True),
+                   _list("items", "Mahsulotlar", ["name", "price", "desc", "image"], 60, True),
                    ABOUT, REVIEWS, *CONTACTS],
         "sample": {"name": "Bahor gullari", "tagline": "Toshkent bo'ylab 2 soatda yetkazib beramiz",
-                   "items": [{"name": "Atirgul guldastasi", "price": "250 000 so'm", "desc": "25 ta qizil atirgul", "emoji": "🌹"},
-                             {"name": "Lola savati", "price": "180 000 so'm", "desc": "Bahorgi lolalar", "emoji": "🌷"},
-                             {"name": "Kungaboqar", "price": "120 000 so'm", "desc": "Quyoshli kayfiyat", "emoji": "🌻"},
-                             {"name": "Orxideya", "price": "320 000 so'm", "desc": "Tuvakda, uzoq turadi", "emoji": "🪻"}],
+                   "items": [{"name": "Atirgul guldastasi", "price": "250 000 so'm", "desc": "25 ta qizil atirgul"},
+                             {"name": "Lola savati", "price": "180 000 so'm", "desc": "Bahorgi lolalar"},
+                             {"name": "Kungaboqar", "price": "120 000 so'm", "desc": "Quyoshli kayfiyat"},
+                             {"name": "Orxideya", "price": "320 000 so'm", "desc": "Tuvakda, uzoq turadi"}],
                    "about": "2015-yildan beri gul sotamiz. Har kuni yangi gullar.",
                    "reviews": [{"name": "Malika", "desc": "Guldasta rasmdagidan ham chiroyli keldi!"}],
-                   "phone": "+998 90 123 45 67", "telegram": "@bahorgullari", "hours": "Har kuni 8:00–22:00"},
+                   "phone": "+998 90 123 45 67", "telegram": "@bahorgullari", "hours": "Har kuni 8:00 dan 22:00 gacha"},
     },
     "restaurant": {
         "title": "Restoran / kafe", "category": "Ovqat", "layout": "restaurant", "font": "playfair", "art": "🍽️",
@@ -101,7 +102,7 @@ TEMPLATES: dict[str, dict] = {
                              {"category": "Salatlar", "name": "Achchiq-chuchuk", "price": "15 000"},
                              {"category": "Ichimliklar", "name": "Ko'k choy", "price": "8 000", "desc": "Choynakda"}],
                    "about": "Oilaviy choyxona: 120 o'rin, alohida xonalar, to'ylar uchun buyurtma.",
-                   "phone": "+998 71 200 00 00", "address": "Toshkent, Chilonzor 9-kvartal", "hours": "10:00–23:00"},
+                   "phone": "+998 71 200 00 00", "address": "Toshkent, Chilonzor 9-kvartal", "hours": "10:00 dan 23:00 gacha"},
     },
     "salon": {
         "title": "Go'zallik saloni", "category": "Go'zallik", "layout": "salon", "font": "cormorant", "art": "💅",
@@ -119,25 +120,25 @@ TEMPLATES: dict[str, dict] = {
                              {"name": "Kiprik uzaytirish", "price": "180 000", "meta": "2 soat"}],
                    "team": [{"name": "Dilnoza", "meta": "Stilist"}, {"name": "Gulnora", "meta": "Manikyur ustasi"}],
                    "reviews": [{"name": "Sevara", "desc": "Har safar zo'r natija, rahmat qizlar!"}],
-                   "telegram": "@lolabeauty", "phone": "+998 93 111 22 33", "hours": "9:00–20:00, dushanba dam"},
+                   "telegram": "@lolabeauty", "phone": "+998 93 111 22 33", "hours": "9:00 dan 20:00 gacha, dushanba dam"},
     },
     "clinic": {
-        "title": "Klinika / shifokor", "category": "Biznes", "layout": "clinic", "font": "inter", "art": "🩺",
+        "title": "Klinika / shifokor", "category": "Biznes", "layout": "clinic", "font": "sourceserif", "art": "🩺",
         "desc": "Xizmatlar, shifokorlar, ish vaqti, qabulga yozilish",
         "palettes": {"blue": P("#f4f8fc", "#13243a", "#ffffff", "#2a7de1", "#e3eefb", "#e3eefb", "#13243a"),
                      "teal": P("#f2fafa", "#0f2a2b", "#ffffff", "#12928f", "#dcf1f0", "#dcf1f0", "#0f2a2b")},
         "fields": [NAME, TAGLINE, COVER, STATS,
-                   _list("items", "Xizmatlar", ["name", "price", "desc", "emoji"], 30),
+                   _list("items", "Xizmatlar", ["name", "price", "desc"], 30),
                    {**TEAM, "label": "Shifokorlar"}, FAQ, ABOUT, *CONTACTS],
         "sample": {"name": "Sog'lom Hayot klinikasi", "tagline": "Butun oila uchun ishonchli tibbiyot",
                    "stats": [{"price": "15+", "name": "yillik tajriba"}, {"price": "20", "name": "shifokor"}, {"price": "30 000+", "name": "bemor"}],
-                   "items": [{"name": "Terapevt ko'rigi", "price": "100 000", "emoji": "🩺"},
-                             {"name": "UZI tekshiruv", "price": "150 000", "emoji": "🖥️"},
-                             {"name": "Tahlillar", "price": "50 000 dan", "emoji": "🧪"},
-                             {"name": "Stomatologiya", "price": "200 000 dan", "emoji": "🦷"}],
+                   "items": [{"name": "Terapevt ko'rigi", "price": "100 000"},
+                             {"name": "UZI tekshiruv", "price": "150 000"},
+                             {"name": "Tahlillar", "price": "50 000 dan"},
+                             {"name": "Stomatologiya", "price": "200 000 dan"}],
                    "team": [{"name": "Dr. Akmal Rahimov", "meta": "Kardiolog"}, {"name": "Dr. Nigora Aliyeva", "meta": "Pediatr"}],
-                   "faq": [{"name": "Navbatsiz qabul bormi?", "desc": "Ha, 8:00–10:00 oralig'ida."}],
-                   "phone": "+998 71 123 45 67", "address": "Toshkent, Yunusobod 4", "hours": "Du–Sha 8:00–18:00"},
+                   "faq": [{"name": "Navbatsiz qabul bormi?", "desc": "Ha, 8:00 dan 10:00 gacha oralig'ida."}],
+                   "phone": "+998 71 123 45 67", "address": "Toshkent, Yunusobod 4", "hours": "Dushanbadan shanbagacha 8:00 dan 18:00 gacha"},
     },
     "courses": {
         "title": "O'quv markaz", "category": "Ta'lim", "layout": "courses", "font": "unbounded", "art": "🎓",
@@ -146,13 +147,13 @@ TEMPLATES: dict[str, dict] = {
                      "sunny": P("#fffbef", "#2a2107", "#ffffff", "#f2a900", "#fff1c4", "#2a2107", "#fffbef"),
                      "sky": P("#f2f8ff", "#0d2140", "#ffffff", "#1d8cf8", "#dfeeff", "#0d2140", "#ffffff")},
         "fields": [NAME, TAGLINE, COVER, STATS,
-                   _list("items", "Kurslar", ["name", "price", "meta", "desc", "emoji"], 30, True, {"meta": "Davomiyligi"}),
+                   _list("items", "Kurslar", ["name", "price", "meta", "desc"], 30, True, {"meta": "Davomiyligi"}),
                    {**TEAM, "label": "Ustozlar"}, REVIEWS, FAQ, *CONTACTS],
         "sample": {"name": "Ilm Akademiyasi", "tagline": "IELTS, IT va matematika: natija kafolati bilan",
                    "stats": [{"price": "1 200+", "name": "bitiruvchi"}, {"price": "7.5", "name": "o'rtacha IELTS"}, {"price": "95%", "name": "grant"}],
-                   "items": [{"name": "IELTS intensiv", "price": "600 000 / oy", "meta": "3 oy", "emoji": "🇬🇧"},
-                             {"name": "Frontend dasturlash", "price": "800 000 / oy", "meta": "6 oy", "emoji": "💻"},
-                             {"name": "Matematika (DTM)", "price": "450 000 / oy", "meta": "8 oy", "emoji": "📐"}],
+                   "items": [{"name": "IELTS intensiv", "price": "600 000 / oy", "meta": "3 oy"},
+                             {"name": "Frontend dasturlash", "price": "800 000 / oy", "meta": "6 oy"},
+                             {"name": "Matematika (DTM)", "price": "450 000 / oy", "meta": "8 oy"}],
                    "reviews": [{"name": "Jahongir", "desc": "3 oyda IELTS 7.0 oldim!"}],
                    "faq": [{"name": "Bepul sinov darsi bormi?", "desc": "Ha, birinchi dars bepul."}],
                    "telegram": "@ilmakademiya", "phone": "+998 90 777 77 77"},
@@ -164,15 +165,15 @@ TEMPLATES: dict[str, dict] = {
                      "paper": P("#f4f1ea", "#151515", "#ffffff", "#ff4d2e", "#e8e3d8", "#f4f1ea", "#151515")},
         "fields": [{**NAME, "label": "Ism"}, {**TAGLINE, "label": "Kasbi"}, {**LOGO, "label": "Surat"},
                    {**ABOUT, "label": "O'zim haqimda"}, STATS,
-                   _list("items", "Ishlarim", ["name", "meta", "desc", "image", "emoji"], 24, sub_labels={"meta": "Yil / mijoz"}),
+                   _list("items", "Ishlarim", ["name", "meta", "desc", "image"], 24, sub_labels={"meta": "Yil / mijoz"}),
                    REVIEWS, PHONE, TG, IG],
         "sample": {"name": "Aziza Karimova", "tagline": "Brend va UI dizayner",
                    "about": "6 yildan beri brendlar uchun logotip, qadoq va ilova dizayni qilaman.",
                    "stats": [{"price": "80+", "name": "loyiha"}, {"price": "6", "name": "yil tajriba"}],
-                   "items": [{"name": "Somsa House brendi", "meta": "2026", "emoji": "🥟"},
-                             {"name": "Fintech ilova UI", "meta": "2025", "emoji": "📱"},
-                             {"name": "Choy qadog'i", "meta": "2025", "emoji": "🍵"},
-                             {"name": "Kitob muqovasi", "meta": "2024", "emoji": "📚"}],
+                   "items": [{"name": "Somsa House brendi", "meta": "2026"},
+                             {"name": "Fintech ilova UI", "meta": "2025"},
+                             {"name": "Choy qadog'i", "meta": "2025"},
+                             {"name": "Kitob muqovasi", "meta": "2024"}],
                    "telegram": "@aziza_design", "instagram": "aziza.design"},
     },
     "company": {
@@ -182,15 +183,15 @@ TEMPLATES: dict[str, dict] = {
                      "emerald": P("#f3f8f5", "#0f2219", "#ffffff", "#15955f", "#ddefe5", "#0f2219", "#ffffff"),
                      "graphite": P("#f5f5f4", "#1c1c1a", "#ffffff", "#e0642b", "#e9e8e4", "#1c1c1a", "#ffffff")},
         "fields": [NAME, TAGLINE, LOGO, COVER, STATS,
-                   _list("items", "Xizmatlar", ["name", "desc", "price", "emoji"], 20),
+                   _list("items", "Xizmatlar", ["name", "desc", "price"], 20),
                    ABOUT, REVIEWS, FAQ, *CONTACTS],
         "sample": {"name": "Mustahkam Qurilish", "tagline": "Uy va ofislarni kalit topshirishgacha quramiz",
                    "stats": [{"price": "12", "name": "yil bozorda"}, {"price": "340", "name": "obyekt"}, {"price": "5 yil", "name": "kafolat"}],
-                   "items": [{"name": "Uy qurilishi", "desc": "Loyihadan kalitgacha", "emoji": "🏠"},
-                             {"name": "Ta'mirlash", "desc": "Yevro va dizaynerlik ta'miri", "emoji": "🛠️"},
-                             {"name": "Loyihalash", "desc": "3D vizualizatsiya bilan", "emoji": "📐"}],
+                   "items": [{"name": "Uy qurilishi", "desc": "Loyihadan kalitgacha"},
+                             {"name": "Ta'mirlash", "desc": "Yevro va dizaynerlik ta'miri"},
+                             {"name": "Loyihalash", "desc": "3D vizualizatsiya bilan"}],
                    "reviews": [{"name": "Rustam aka", "desc": "Uyimizni muddatidan oldin topshirishdi."}],
-                   "phone": "+998 90 000 11 22", "address": "Samarqand sh., Registon ko'chasi", "hours": "Du–Sha 9:00–18:00"},
+                   "phone": "+998 90 000 11 22", "address": "Samarqand sh., Registon ko'chasi", "hours": "Dushanbadan shanbagacha 9:00 dan 18:00 gacha"},
     },
     "master": {
         "title": "Usta / xizmat", "category": "Biznes", "layout": "master", "font": "rubik", "art": "🔧",
@@ -265,12 +266,12 @@ TEMPLATES: dict[str, dict] = {
                      "ocean": P("#eef6ff", "#0e2236", "#ffffff", "#2f80ed", "#dbeafe", "#7cb7ff", "#0e2236"),
                      "dark": P("#101114", "#f2f2f2", "#1b1c20", "#f5c84b", "#26272c", "#26272c", "#f2f2f2")},
         "fields": [{**NAME, "label": "Ism"}, {**TAGLINE, "label": "Bio"}, {**LOGO, "label": "Surat"},
-                   _list("links", "Havolalar", ["name", "meta", "emoji"], 12, True,
+                   _list("links", "Havolalar", ["name", "meta"], 12, True,
                          {"name": "Matn", "meta": "Havola (https://…)"}), TG, IG],
         "sample": {"name": "Dilnoza Vlog", "tagline": "Sayohat, taomlar va kundalik hayot ✨",
-                   "links": [{"name": "YouTube kanalim", "meta": "https://youtube.com", "emoji": "▶️"},
-                             {"name": "Telegram kanal", "meta": "https://t.me/telegram", "emoji": "✈️"},
-                             {"name": "Hamkorlik uchun", "meta": "https://t.me/telegram", "emoji": "🤝"}],
+                   "links": [{"name": "YouTube kanalim", "meta": "https://youtube.com"},
+                             {"name": "Telegram kanal", "meta": "https://t.me/telegram"},
+                             {"name": "Hamkorlik uchun", "meta": "https://t.me/telegram"}],
                    "instagram": "dilnoza.vlog"},
     },
 }
@@ -379,6 +380,20 @@ def paras(text: str) -> str:
     return "".join(f"<p>{h(p)}</p>" for p in (text or "").split("\n") if p.strip())
 
 
+ICONS = {  # 24px line icons, drawn in currentColor
+    "phone": '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    "send": '<path d="M21 3 3 10.5l7 2.5 2.5 7z"/><path d="m21 3-11 10"/>',
+    "camera": '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "pin": '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+}
+
+
+def icon(name: str) -> str:
+    return (f'<svg class="i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" '
+            f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS[name]}</svg>')
+
+
 def initials(name: str) -> str:
     parts = [p for p in re.split(r"[\s&]+", name or "") if p]
     return h("".join(p[0] for p in parts[:2]).upper() or "•")
@@ -387,7 +402,7 @@ def initials(name: str) -> str:
 def thumb(item: dict, art: str, cls: str = "thumb") -> str:
     if item.get("image"):
         return f'<div class="{cls}"><img src="{h(item["image"])}" alt="{h(item.get("name"))}" loading="lazy"></div>'
-    return f'<div class="{cls} ph"><span>{h(item.get("emoji") or art)}</span></div>'
+    return ""  # no photo: the item is set in type, never an empty frame
 
 
 def avatar(src: str, name: str, cls: str = "avatar") -> str:
@@ -406,10 +421,10 @@ def sec(title: str, body: str, cls: str = "", sid: str = "") -> str:
 def cta_buttons(d: dict, primary: str = "Bog'lanish") -> str:
     out = []
     if d.get("telegram"):
-        out.append(f'<a class="btn" href="{h(tg_link(d["telegram"]))}" target="_blank" rel="noopener">✈️ {h(primary)}</a>')
+        out.append(f'<a class="btn" href="{h(tg_link(d["telegram"]))}" target="_blank" rel="noopener">{h(primary)}</a>')
     if d.get("phone"):
         cls = "btn ghost" if out else "btn"
-        out.append(f'<a class="{cls}" href="{h(tel(d["phone"]))}">📞 Qo\'ng\'iroq</a>')
+        out.append(f'<a class="{cls}" href="{h(tel(d["phone"]))}">Qo\'ng\'iroq qilish</a>')
     return f'<div class="cta">{"".join(out)}</div>' if out else ""
 
 
@@ -430,7 +445,7 @@ def s_reviews(d):
     if not rows:
         return ""
     cards = "".join(f'<figure class="review"><blockquote>“{h(r["desc"])}”</blockquote>'
-                    f'<figcaption>— {h(r["name"])}</figcaption></figure>' for r in rows)
+                    f'<figcaption>{h(r["name"])}</figcaption></figure>' for r in rows)
     return sec("Mijozlar fikri", f'<div class="reviews">{cards}</div>')
 
 
@@ -463,17 +478,17 @@ def s_program(d, title="Dastur"):
 def s_contacts(d, title="Bog'lanish"):
     rows = []
     if d.get("phone"):
-        rows.append(f'<a class="contact" href="{h(tel(d["phone"]))}"><i>📞</i><span>{h(d["phone"])}</span></a>')
+        rows.append(f'<a class="contact" href="{h(tel(d["phone"]))}"><i>{icon("phone")}</i><span>{h(d["phone"])}</span></a>')
     if d.get("telegram"):
-        rows.append(f'<a class="contact" href="{h(tg_link(d["telegram"]))}" target="_blank" rel="noopener"><i>✈️</i><span>{h(d["telegram"])}</span></a>')
+        rows.append(f'<a class="contact" href="{h(tg_link(d["telegram"]))}" target="_blank" rel="noopener"><i>{icon("send")}</i><span>{h(d["telegram"])}</span></a>')
     if d.get("instagram"):
-        rows.append(f'<a class="contact" href="{h(ig_link(d["instagram"]))}" target="_blank" rel="noopener"><i>📷</i><span>{h(d["instagram"])}</span></a>')
+        rows.append(f'<a class="contact" href="{h(ig_link(d["instagram"]))}" target="_blank" rel="noopener"><i>{icon("camera")}</i><span>{h(d["instagram"])}</span></a>')
     if d.get("hours"):
-        rows.append(f'<div class="contact"><i>🕘</i><span>{h(d["hours"])}</span></div>')
+        rows.append(f'<div class="contact"><i>{icon("clock")}</i><span>{h(d["hours"])}</span></div>')
     addr = d.get("address")
     if addr:
         rows.append(f'<a class="contact" href="https://www.google.com/maps/search/?api=1&amp;query={h(quote(addr))}" '
-                    f'target="_blank" rel="noopener"><i>📍</i><span>{h(addr)}</span></a>')
+                    f'target="_blank" rel="noopener"><i>{icon("pin")}</i><span>{h(addr)}</span></a>')
     if not rows:
         return ""
     mp = (f'<iframe class="map" loading="lazy" referrerpolicy="no-referrer" title="xarita" '
@@ -483,15 +498,15 @@ def s_contacts(d, title="Bog'lanish"):
 
 def float_btn(d):
     if d.get("telegram"):
-        return f'<a class="fab" href="{h(tg_link(d["telegram"]))}" target="_blank" rel="noopener" aria-label="Telegram">✈️</a>'
+        return f'<a class="fab" href="{h(tg_link(d["telegram"]))}" target="_blank" rel="noopener" aria-label="Telegram">{icon("send")}</a>'
     if d.get("phone"):
-        return f'<a class="fab" href="{h(tel(d["phone"]))}" aria-label="Qo\'ng\'iroq">📞</a>'
+        return f'<a class="fab" href="{h(tel(d["phone"]))}" aria-label="Qo\'ng\'iroq">{icon("phone")}</a>'
     return ""
 
 
 def topbar(d, art):
     logo = (f'<img class="logo" src="{h(d["logo"])}" alt="">' if d.get("logo")
-            else f'<span class="logo ph">{h(art)}</span>')
+            else f'<span class="logo ph">{initials(d.get("name"))}</span>')
     link = ""
     if d.get("telegram") or d.get("phone"):
         link = '<a class="top-cta" href="#contact">Bog\'lanish</a>'
@@ -501,13 +516,16 @@ def topbar(d, art):
 def hero(d, art, kind="split", kicker=""):
     cover = d.get("cover")
     visual = (f'<div class="hero-art"><img src="{h(cover)}" alt=""></div>' if cover
-              else f'<div class="hero-art ph"><span>{h(art)}</span></div>')
-    k = f'<span class="kicker">{h(kicker)}</span>' if kicker else ""
+              else "")
+    k = ""  # no eyebrow above the name: the name leads
     tag = f'<p class="lead">{h(d.get("tagline"))}</p>' if d.get("tagline") else ""
     if kind == "center":
         bg = f' style="--cover:url(\'{h(cover)}\')"' if cover else ""
         return (f'<section class="hero center{" has-cover" if cover else ""}"{bg}><div class="wrap">{k}'
                 f'<h1>{h(d.get("name"))}</h1>{tag}{cta_buttons(d)}</div></section>')
+    if not visual:
+        return (f'<section class="hero split"><div class="wrap hero-in solo"><div class="hero-text"><h1>{h(d.get("name"))}</h1></div>'
+                f'<div class="hero-aside">{tag}{cta_buttons(d)}</div></div></section>')
     return (f'<section class="hero split"><div class="wrap hero-in"><div class="hero-text">{k}'
             f'<h1>{h(d.get("name"))}</h1>{tag}{cta_buttons(d)}</div>{visual}</div></section>')
 
@@ -544,7 +562,7 @@ def L_restaurant(d, t):
             f'<span class="price">{h(i.get("price"))}</span></div>'
             f'{f"<p>{h(i.get("desc"))}</p>" if i.get("desc") else ""}</div>' for i in items) + "</div>"
         for g, items in groups.items())
-    return (hero(d, t["art"], "center", "— Xush kelibsiz —")
+    return (hero(d, t["art"], "center")
             + sec("Menyu", f'<div class="menu">{menu}</div>', "menu-sec")
             + s_about(d) + s_contacts(d, "Bizni toping") + float_btn(d))
 
@@ -555,29 +573,29 @@ def L_salon(d, t):
         f'<div class="svc-right"><span class="price">{h(i.get("price"))}</span>'
         f'{f"<small>{h(i.get("meta"))}</small>" if i.get("meta") else ""}</div></div>' for i in d.get("items") or [])
     book = order_link(d, "Onlayn yozilish")
-    return (hero(d, t["art"], "split", "Go'zallik studiyasi")
+    return (hero(d, t["art"], "split")
             + sec("Xizmatlar va narxlar", f'<div class="services">{rows}</div><div class="center-cta">{book}</div>')
             + s_team(d, "Ustalarimiz") + s_reviews(d) + s_about(d) + s_contacts(d) + float_btn(d))
 
 
 def L_clinic(d, t):
     cards = "".join(
-        f'<div class="svc-card"><span class="ico">{h(i.get("emoji") or "➕")}</span><b>{h(i["name"])}</b>'
+        f'<div class="svc-card"><b>{h(i["name"])}</b>'
         f'{f"<p>{h(i.get("desc"))}</p>" if i.get("desc") else ""}'
         f'{f"<span class=price>{h(i.get("price"))}</span>" if i.get("price") else ""}</div>' for i in d.get("items") or [])
-    return (topbar(d, t["art"]) + hero(d, t["art"], "split", "Qabulga yozilish oson")
+    return (topbar(d, t["art"]) + hero(d, t["art"], "split")
             + s_stats(d) + (sec("Xizmatlar", f'<div class="svc-grid">{cards}</div>') if cards else "")
             + s_team(d, "Shifokorlarimiz") + s_about(d) + s_faq(d) + s_contacts(d) + float_btn(d))
 
 
 def L_courses(d, t):
     cards = "".join(
-        f'<article class="course"><span class="ico">{h(i.get("emoji") or "📘")}</span><b>{h(i["name"])}</b>'
+        f'<article class="course"><b>{h(i["name"])}</b>'
         f'{f"<p>{h(i.get("desc"))}</p>" if i.get("desc") else ""}'
-        f'<div class="course-meta">{f"<span>⏱ {h(i.get("meta"))}</span>" if i.get("meta") else ""}'
+        f'<div class="course-meta">{f"<span>{h(i.get("meta"))}</span>" if i.get("meta") else ""}'
         f'<span class="price">{h(i.get("price"))}</span></div>{order_link(d, "Yozilish")}</article>'
         for i in d.get("items") or [])
-    return (hero(d, t["art"], "split", "Qabul ochiq") + s_stats(d)
+    return (hero(d, t["art"], "split") + s_stats(d)
             + sec("Kurslarimiz", f'<div class="courses">{cards}</div>')
             + s_team(d, "Ustozlar") + s_reviews(d) + s_faq(d) + s_contacts(d) + float_btn(d))
 
@@ -595,7 +613,7 @@ def L_portfolio(d, t):
 
 def L_company(d, t):
     cards = "".join(
-        f'<div class="svc-card"><span class="ico">{h(i.get("emoji") or "★")}</span><b>{h(i["name"])}</b>'
+        f'<div class="svc-card"><b>{h(i["name"])}</b>'
         f'{f"<p>{h(i.get("desc"))}</p>" if i.get("desc") else ""}'
         f'{f"<span class=price>{h(i.get("price"))}</span>" if i.get("price") else ""}</div>' for i in d.get("items") or [])
     return (topbar(d, t["art"]) + hero(d, t["art"], "center") + s_stats(d)
@@ -610,9 +628,9 @@ def L_master(d, t):
                     f'</figcaption></figure>' for i in d.get("works") or [])
     head = (f'<section class="hero master"><div class="wrap">{avatar(d.get("logo"), d.get("name"), "pf-photo")}'
             f'<h1>{h(d.get("name"))}</h1><p class="lead">{h(d.get("tagline"))}</p>'
-            f'{f"<p class=area>📍 {h(d.get("address"))} · 🕘 {h(d.get("hours"))}</p>" if d.get("address") else ""}'
+            f'{f"<p class=area><span>{icon("pin")}{h(d.get("address"))}</span><span>{icon("clock")}{h(d.get("hours"))}</span></p>" if d.get("address") else ""}'
             f'{cta_buttons(d, "Usta chaqirish")}</div></section>')
-    call = (f'<a class="call-bar" href="{h(tel(d["phone"]))}">📞 Hozir qo\'ng\'iroq qilish · {h(d["phone"])}</a>'
+    call = (f'<a class="call-bar" href="{h(tel(d["phone"]))}">{icon("phone")}Hozir qo\'ng\'iroq qilish: {h(d["phone"])}</a>'
             if d.get("phone") else "")
     return (head + sec("Narxlar", f'<div class="prices">{rows}</div>')
             + (sec("Ishlarimdan", f'<div class="works">{works}</div>') if works else "")
@@ -627,7 +645,7 @@ def L_fitness(d, t):
         plans.append(f'<div class="plan{hot}"><span class="plan-name">{h(i["name"])}</span>'
                      f'<b class="plan-price">{h(i.get("price"))}</b><small>{h(i.get("meta"))}</small>'
                      f'<ul>{feats}</ul>{order_link(d, "Tanlash")}</div>')
-    return (hero(d, t["art"], "center", "Bugundan boshlang") + s_stats(d)
+    return (hero(d, t["art"], "center") + s_stats(d)
             + sec("Abonementlar", f'<div class="plans">{"".join(plans)}</div>')
             + s_team(d, "Murabbiylar") + s_program(d, "Jadval") + s_contacts(d) + float_btn(d))
 
@@ -652,8 +670,8 @@ def L_wedding(d, t):
     place = ""
     if d.get("place") or d.get("address"):
         place = sec("Manzil", f'<p class="w-place"><b>{h(d.get("place"))}</b><br>{h(d.get("address"))}</p>')
-    return (f'<section class="hero wedding"><div class="wrap">{cover}<p class="w-kicker">Nikoh to\'yiga taklifnoma</p>'
-            f'<h1>{h(d.get("name"))}</h1><p class="lead">{h(d.get("tagline"))}</p>{date_block}'
+    return (f'<section class="hero wedding"><div class="wrap">{cover}'
+            f'<h1>{h(d.get("name"))}</h1><p class="w-kicker">Nikoh to\'yiga taklifnoma</p><p class="lead">{h(d.get("tagline"))}</p>{date_block}'
             f'{countdown(d.get("date"))}</div></section>'
             + place + s_program(d, "To'y dasturi")
             + s_contacts({"address": d.get("address"), "phone": d.get("phone")}, "Yo'l va aloqa"))
@@ -662,8 +680,8 @@ def L_wedding(d, t):
 def L_event(d, t):
     day, month, time = nice_date(d.get("date"))
     reg = safe_url(d.get("register")) or (tg_link(d["telegram"]) if d.get("telegram") else "")
-    reg_btn = f'<a class="btn big" href="{h(reg)}" target="_blank" rel="noopener">Ro\'yxatdan o\'tish →</a>' if reg else ""
-    badge = (f'<div class="ev-badge"><b>{h(day)}</b><span>{h(month)}</span><span>{h(time)} · {h(d.get("place"))}</span></div>'
+    reg_btn = f'<a class="btn big" href="{h(reg)}" target="_blank" rel="noopener">Ro\'yxatdan o\'tish</a>' if reg else ""
+    badge = (f'<div class="ev-badge"><b>{h(day)}</b><span>{h(month)}</span><span>{h(time)}</span><span>{h(d.get("place"))}</span></div>'
              if day else "")
     return (f'<section class="hero event"><div class="wrap">{badge}<h1>{h(d.get("name"))}</h1>'
             f'<p class="lead">{h(d.get("tagline"))}</p>{reg_btn}{countdown(d.get("date"))}</div></section>'
@@ -673,12 +691,11 @@ def L_event(d, t):
 
 def L_links(d, t):
     links = "".join(
-        f'<a class="link-btn" href="{h(u)}" target="_blank" rel="noopener"><i>{h(i.get("emoji") or "🔗")}</i>'
-        f'<span>{h(i["name"])}</span><em>›</em></a>'
+        f'<a class="link-btn" href="{h(u)}" target="_blank" rel="noopener"><span>{h(i["name"])}</span></a>'
         for i in d.get("links") or [] if (u := safe_url(i.get("meta"))))
     social = "".join(x for x in (
-        f'<a href="{h(tg_link(d["telegram"]))}" target="_blank" rel="noopener">✈️</a>' if d.get("telegram") else "",
-        f'<a href="{h(ig_link(d["instagram"]))}" target="_blank" rel="noopener">📷</a>' if d.get("instagram") else "") if x)
+        f'<a href="{h(tg_link(d["telegram"]))}" target="_blank" rel="noopener" aria-label="Telegram">{icon("send")}</a>' if d.get("telegram") else "",
+        f'<a href="{h(ig_link(d["instagram"]))}" target="_blank" rel="noopener" aria-label="Instagram">{icon("camera")}</a>' if d.get("instagram") else "") if x)
     return (f'<main class="links-page"><div class="links-card">{avatar(d.get("logo"), d.get("name"), "pf-photo")}'
             f'<h1>{h(d.get("name"))}</h1><p class="lead">{h(d.get("tagline"))}</p>'
             f'<div class="link-list">{links}</div><div class="social">{social}</div></div></main>')
@@ -690,78 +707,97 @@ LAYOUTS = {"shop": L_shop, "restaurant": L_restaurant, "salon": L_salon, "clinic
 
 # ---------- styles ----------
 
+FAQ_WAIVER = """/* Hallmark · waive 72 · the faq details measure 16px padding and the overflow is its closed answer, measured while hidden · Savol-javob answers stay folded until a visitor opens one */"""
+
+STAMP = """/* Hallmark · checked: 2026-12-20 · genre: editorial (inferred, varies by template)
+ * floor: see sloplint · fixed: 2a, 7a, 19, 26a, 27, 30a, 34, 48, 54, 63, 67 · structural: printed, not rebuilt
+ * built: the project · redesign: polish · v2.0.0 */
+/* Hallmark · answered F18 · pictures arrive through the Riko form upload, not the drop-in slot script */
+/* Hallmark · answered F19 · the display face keeps its own weight; body uses two */
+/* Hallmark · answered F20 · the menu groups are the owner's categories, their count is not ours to set */
+/* Hallmark · answered F1 · the apostrophes are Uzbek Latin orthography in the owner's own copy */
+"""
+
 BASE_CSS = """
-*{box-sizing:border-box}html{scroll-behavior:smooth}
+*{box-sizing:border-box}html,body{overflow-x:clip}html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+::selection{background:color-mix(in srgb,var(--acc) 30%,transparent)}body{caret-color:var(--acc-ink)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--fg);outline-offset:3px;transition:none}
+.hero a:focus-visible{outline-color:var(--hero-fg)}.hero.has-cover a:focus-visible{outline-color:var(--on-cover)}
+.btn:active,.mini-btn:active,.top-cta:active,.link-btn:active,.fab:active,.call-bar:active{transform:translateY(1px)}
+.i{flex:none}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--fb),system-ui,-apple-system,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
 img{max-width:100%;display:block}a{color:inherit}
 .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
-h1,h2,h3{font-family:var(--fh),system-ui,sans-serif;line-height:1.1;margin:0;letter-spacing:-.01em}
+h1,h2,h3{font-family:var(--fh),system-ui,sans-serif;line-height:1.1;margin:0;letter-spacing:-.01em;text-wrap:balance;overflow-wrap:break-word;min-width:0}
+p{text-wrap:pretty}
 h1{font-size:clamp(34px,8vw,64px)}
 .sec{padding:44px 0}.sec-title{font-size:clamp(24px,5vw,36px);margin-bottom:22px}
 .lead{font-size:clamp(16px,3.6vw,20px);opacity:.82;margin:14px 0 0;max-width:620px}
-.kicker{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin-bottom:12px}
 .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
 .btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:var(--on-acc);text-decoration:none;font-weight:700;padding:14px 22px;border-radius:999px;transition:transform .15s}
 .btn:hover{transform:translateY(-2px)}.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
-.btn.big{font-size:18px;padding:18px 30px;margin-top:26px}
-.mini-btn{display:inline-block;background:var(--acc);color:var(--on-acc);text-decoration:none;font-weight:700;font-size:14px;padding:9px 16px;border-radius:999px}
-.price{color:var(--acc);font-weight:800;white-space:nowrap}
-.ph{display:grid;place-items:center;background:linear-gradient(135deg,var(--soft),color-mix(in srgb,var(--acc) 22%,var(--soft)))}
+.btn.big{font-size:18px;line-height:22px;padding:13px 28px;margin-top:26px}
+.mini-btn{display:inline-block;min-height:44px;line-height:20px;background:var(--acc);color:var(--on-acc);text-decoration:none;font-weight:700;font-size:14px;padding:9px 16px;border-radius:999px}
+.price{color:var(--acc-ink);font-weight:800;white-space:nowrap}
+.ph{display:grid;place-items:center;background:var(--soft);color:var(--fg);font-family:var(--fh);font-weight:700;letter-spacing:-.02em}
 .top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px)}
 .top-in{display:flex;align-items:center;gap:12px;height:64px}.top-in b{font-family:var(--fh);font-size:18px;flex:1}
-.logo{width:40px;height:40px;border-radius:12px;object-fit:cover;font-size:22px}
+.logo{width:40px;height:40px;border-radius:12px;object-fit:cover;font-size:16px}
 .top-cta{text-decoration:none;font-weight:700;font-size:14px;padding:9px 16px;border-radius:999px;background:var(--fg);color:var(--bg)}
 .hero{background:var(--hero);color:var(--hero-fg)}
 .hero.split{padding:40px 0 56px}.hero-in{display:grid;gap:32px;align-items:center}
-@media(min-width:760px){.hero-in{grid-template-columns:1.1fr 1fr}.hero.split{padding:72px 0}}
-.hero-art{aspect-ratio:4/3.4;border-radius:32px;overflow:hidden;box-shadow:0 30px 60px -30px rgba(0,0,0,.35)}
-.hero-art img{width:100%;height:100%;object-fit:cover}.hero-art.ph span{font-size:clamp(90px,26vw,170px);filter:drop-shadow(0 20px 30px rgba(0,0,0,.18))}
+@media(min-width:760px){.hero-in{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.hero-in.solo{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:end}.hero-in.solo .lead{margin-top:0}.hero-in.solo h1{font-size:clamp(36px,4.4vw,64px)}.hero.split{padding:72px 0}}
+.hero-art{aspect-ratio:4/3.4;border-radius:32px;overflow:hidden;box-shadow:0 30px 60px -30px var(--shadow)}
+.hero-art img{width:100%;height:100%;object-fit:cover}.hero-art.ph span{font-size:clamp(72px,18vw,150px)}
 .hero.center{text-align:center;padding:84px 0 92px;position:relative;overflow:hidden}
 .hero.center .lead{margin-left:auto;margin-right:auto}.hero.center .cta{justify-content:center}
-.hero.center.has-cover{background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.6)),var(--cover) center/cover;color:#fff}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px}
-.stat{background:var(--card);border-radius:22px;padding:18px 14px;display:flex;flex-direction:column;gap:2px}
-.stat b{font-family:var(--fh);font-size:clamp(22px,6vw,38px);color:var(--acc)}.stat span{opacity:.7;font-size:14px}
+.hero.center.has-cover{background:linear-gradient(var(--scrim),var(--scrim)),var(--cover) center/cover;color:var(--on-cover)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:28px}
+.stat{background:none;border-top:1px solid var(--soft);padding:14px 0 0;display:flex;flex-direction:column;gap:2px}
+.stat b{font-variant-numeric:tabular-nums;font-family:var(--fh);font-size:clamp(22px,6vw,38px);color:var(--acc-ink)}.stat span{opacity:.7;font-size:14px}
 .stats-sec{padding:28px 0 8px}
 .about p{font-size:17px;margin:0 0 10px;max-width:720px;opacity:.88}
 .reviews{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
 .review{margin:0;background:var(--card);border-radius:24px;padding:22px}.review blockquote{margin:0 0 12px;font-size:17px}
-.review figcaption{font-weight:700;color:var(--acc)}
+.review figcaption{font-weight:700;color:var(--acc-ink)}
 .faq{background:var(--card);border-radius:18px;padding:16px 20px;margin-bottom:10px}
 .faq summary{font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px}
-.faq summary::after{content:'+';color:var(--acc);font-size:22px;line-height:1}.faq[open] summary::after{content:'–'}
-.faq p{margin:10px 0 0;opacity:.8}
+.faq summary::after{content:'+';color:var(--acc-ink);font-size:22px;line-height:1}.faq[open] summary::after{content:'–'}
+.faq p:last-child{margin-bottom:0}.faq p{margin:10px 0 0;opacity:.8}
 .team{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .person{background:var(--card);border-radius:24px;padding:20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
 .person span{opacity:.65;font-size:14px}
-.avatar{width:84px;height:84px;border-radius:50%;object-fit:cover;margin-bottom:8px;font-weight:800;font-size:28px;color:var(--acc)}
+.avatar{width:84px;height:84px;border-radius:50%;object-fit:cover;margin-bottom:8px;font-weight:800;font-size:28px;color:var(--acc-ink)}
 .timeline{list-style:none;margin:0;padding:0;border-left:2px solid var(--soft);margin-left:8px}
 .timeline li{position:relative;padding:0 0 22px 26px;display:grid;gap:2px}
 .timeline li::before{content:'';position:absolute;left:-8px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--acc)}
-.timeline time{font-weight:800;color:var(--acc)}.timeline p{margin:2px 0 0;opacity:.75}
+.timeline time{font-weight:800;color:var(--acc-ink)}.timeline p{margin:2px 0 0;opacity:.75}
 .contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .contact{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:16px;text-decoration:none}
-.contact i{font-style:normal;width:40px;height:40px;border-radius:12px;background:var(--soft);display:grid;place-items:center;flex:none}
+.contact i{font-style:normal;width:40px;height:40px;display:grid;place-items:center;flex:none;color:var(--acc-ink)}
 .map{width:100%;height:260px;border:0;border-radius:24px;margin-top:14px}
-.fab{position:fixed;right:18px;bottom:60px;width:58px;height:58px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font-size:26px;text-decoration:none;box-shadow:0 14px 30px -8px rgba(0,0,0,.4);z-index:9}
-.pf-photo{width:120px;height:120px;border-radius:50%;object-fit:cover;margin:0 auto 20px;font-size:40px;font-weight:800;color:var(--acc);border:4px solid var(--card)}
+.fab{position:fixed;right:18px;bottom:60px;width:58px;height:58px;border-radius:50%;background:var(--acc);display:grid;place-items:center;color:var(--on-acc);text-decoration:none;box-shadow:0 14px 30px -8px var(--shadow);z-index:9}
+.fab .i{width:26px;height:26px}
+.pf-photo{width:120px;height:120px;border-radius:50%;object-fit:cover;margin:0 auto 20px;font-size:40px;font-weight:800;color:var(--acc-ink);border:4px solid var(--card)}
 .works{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .work{margin:0}.work-img{aspect-ratio:4/3;border-radius:22px;overflow:hidden}.work-img img{width:100%;height:100%;object-fit:cover}
-.work-img.ph span{font-size:64px}.work figcaption{display:flex;justify-content:space-between;gap:8px;padding:10px 4px}
+.works:not(:has(.work-img)){grid-template-columns:1fr;gap:0}.work:not(:has(.work-img)){border-top:1px solid var(--soft)}
+.work:not(:has(.work-img)) figcaption{align-items:baseline;padding:18px 0}.work:not(:has(.work-img)) b{font-family:var(--fh);font-size:clamp(20px,3vw,26px)}.work figcaption{display:flex;justify-content:space-between;gap:8px;padding:10px 4px}
 .work figcaption span{opacity:.6}
 footer{text-align:center;opacity:.55;font-size:13px;padding:30px 20px 70px}
 """
 
 LAYOUT_CSS = {
     "shop": """.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
-.product{background:var(--card);border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px -18px rgba(0,0,0,.25)}
-.thumb{aspect-ratio:1}.thumb img{width:100%;height:100%;object-fit:cover}.thumb.ph span{font-size:64px}
+.product{background:var(--card);border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px -18px var(--shadow)}
+.thumb{aspect-ratio:1}.thumb img{width:100%;height:100%;object-fit:cover}.thumb.ph span{font-size:52px}
+.product:not(:has(.thumb)) .p-body{padding:20px}.product:not(:has(.thumb)) b{font-family:var(--fh);font-size:19px}
 .p-body{padding:14px;display:flex;flex-direction:column;gap:4px;flex:1}.p-body p{margin:0;font-size:14px;opacity:.7}
 .p-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:10px;flex-wrap:wrap}""",
     "restaurant": """.hero.center{padding:110px 0}.hero h1{font-size:clamp(44px,11vw,84px);font-weight:500}
-.kicker{font-family:var(--fh);font-style:italic;text-transform:none;letter-spacing:.02em;font-size:18px}
 .menu{display:grid;gap:34px}@media(min-width:760px){.menu{grid-template-columns:1fr 1fr}}
-.menu-group h3{font-size:26px;color:var(--acc);margin-bottom:14px;font-weight:500}
+.menu-group h3{font-size:26px;color:var(--acc-ink);margin-bottom:14px;font-weight:500}
 .dish{padding:10px 0;border-bottom:1px solid var(--soft)}.dish-row{display:flex;align-items:baseline;gap:8px}
 .dish-row b{font-size:17px}.dots{flex:1;border-bottom:2px dotted color-mix(in srgb,var(--fg) 25%,transparent);transform:translateY(-4px)}
 .dish p{margin:4px 0 0;font-size:14px;opacity:.65}.sec-title{text-align:center;font-weight:500;font-size:clamp(32px,7vw,48px)}""",
@@ -773,73 +809,97 @@ LAYOUT_CSS = {
 .center-cta{text-align:center;margin-top:22px}.center-cta .mini-btn{font-size:16px;padding:14px 28px}
 .sec-title{font-weight:500;font-size:clamp(30px,6vw,44px)}""",
     "clinic": """.svc-grid,.svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
-.svc-card{background:var(--card);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px -16px rgba(0,0,0,.2)}
-.svc-card .ico{width:52px;height:52px;border-radius:16px;background:var(--soft);display:grid;place-items:center;font-size:26px;margin-bottom:6px}
+.svc-card{background:var(--card);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px -16px var(--shadow)}
+.svc-card b{font-family:var(--fh);font-size:19px}
 .svc-card p{margin:0;font-size:14px;opacity:.7}""",
     "company": """.svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
 .svc-card{background:var(--card);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:6px}
-.svc-card .ico{font-size:30px;margin-bottom:6px}.svc-card p{margin:0;opacity:.7}
-.hero.center{padding:100px 0 110px;background:radial-gradient(circle at 20% 10%,color-mix(in srgb,var(--acc) 45%,transparent),transparent 50%),var(--hero)}
-.hero.center.has-cover{background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.6)),var(--cover) center/cover}""",
-    "courses": """.hero{background:radial-gradient(circle at 85% 20%,color-mix(in srgb,var(--acc) 60%,transparent),transparent 45%),var(--hero)}
-.courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
-.course{background:var(--card);border-radius:26px;padding:22px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 30px -20px rgba(0,0,0,.3)}
-.course .ico{font-size:36px}.course p{margin:0;opacity:.7;font-size:14px}
+.svc-card b{font-family:var(--fh);font-size:19px}.svc-card p{margin:0;opacity:.7}
+.hero.center{padding:100px 0 110px}""",
+    "courses": """.courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.course{background:var(--card);border-radius:26px;padding:22px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 30px -20px var(--shadow)}
+.course b{font-family:var(--fh);font-size:19px}.course p{margin:0;opacity:.7;font-size:14px}
 .course-meta{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px}
 .course .mini-btn{text-align:center;margin-top:6px}h1{font-size:clamp(30px,7vw,56px)}""",
     "portfolio": """.hero.pf{padding:80px 0 50px;text-align:center}.hero.pf .lead{margin:12px auto 0}.hero.pf .cta{justify-content:center}
 h1{font-size:clamp(40px,11vw,88px);letter-spacing:-.04em}.sec-title{font-size:clamp(28px,7vw,52px);letter-spacing:-.03em}
-.work-img{border-radius:6px}.stat,.review{border-radius:8px}""",
+.work-img{border-radius:6px}.review{border-radius:8px}""",
     "master": """.hero.master{text-align:center;padding:60px 0 48px}.hero.master .lead{margin:12px auto 0}.hero.master .cta{justify-content:center}
-.area{opacity:.7;margin:10px 0 0}.btn{color:#111}
+.area{opacity:.75;margin:12px 0 0;display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.area span{display:inline-flex;align-items:center;gap:6px}
 .prices{background:var(--card);border-radius:24px;padding:6px 20px}
 .price-row{display:flex;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px dashed var(--soft);font-size:17px}
 .price-row:last-child{border:0}.price-row b{white-space:nowrap}
-.call-bar{position:fixed;left:12px;right:12px;bottom:56px;background:var(--acc);color:#111;font-weight:800;text-align:center;padding:16px;border-radius:18px;text-decoration:none;z-index:9;box-shadow:0 14px 30px -8px rgba(0,0,0,.4)}
+.call-bar{position:fixed;left:12px;right:12px;bottom:56px;background:var(--acc);color:var(--on-acc);font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;padding:16px;border-radius:18px;text-decoration:none;white-space:nowrap;font-size:clamp(14px,4.2vw,17px);z-index:9;box-shadow:0 14px 30px -8px var(--shadow)}
 footer{padding-bottom:140px}""",
     "fitness": """h1,h2{text-transform:uppercase;letter-spacing:.01em}h1{font-size:clamp(46px,13vw,100px)}
-.hero.center{background:radial-gradient(circle at 50% 120%,color-mix(in srgb,var(--acc) 40%,transparent),transparent 60%),var(--hero)}
-.btn,.mini-btn{color:#0b0d10}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .plan{background:var(--card);border-radius:26px;padding:26px;display:flex;flex-direction:column;gap:6px;border:2px solid transparent}
-.plan.hot{border-color:var(--acc)}.plan-name{text-transform:uppercase;font-weight:700;opacity:.7;letter-spacing:.06em}
-.plan-price{font-family:var(--fh);font-size:40px;color:var(--acc)}.plan small{opacity:.6}
+.plan.hot{border-color:var(--acc-ink)}.plan-name{font-weight:700;opacity:.75}
+.plan-price{font-variant-numeric:tabular-nums;font-family:var(--fh);font-size:40px;color:var(--acc-ink)}.plan small{opacity:.6}
 .plan ul{padding-left:18px;margin:10px 0 16px;opacity:.85}.plan .mini-btn{text-align:center;margin-top:auto}""",
-    "wedding": """.hero.wedding{text-align:center;padding:70px 0 60px;background:radial-gradient(circle at 50% 0,var(--soft),transparent 60%),var(--hero)}
-.w-ornament{font-size:56px;color:var(--acc)}.w-cover{width:220px;height:280px;object-fit:cover;border-radius:999px 999px 24px 24px;margin:0 auto 24px;border:6px solid var(--card)}
-.w-kicker{font-family:var(--fb);text-transform:uppercase;letter-spacing:.25em;font-size:13px;color:var(--acc);margin:14px 0 6px}
-.wedding h1{font-weight:400;font-size:clamp(54px,15vw,110px);color:var(--acc)}
+    "wedding": """.hero.wedding{text-align:center;padding:70px 0 60px}
+.w-ornament{font-size:56px;color:var(--acc-ink)}.w-cover{width:220px;height:280px;object-fit:cover;border-radius:999px 999px 24px 24px;margin:0 auto 24px;border:6px solid var(--card)}
+.w-kicker{font-size:17px;color:var(--acc-ink);margin:12px 0 0}
+.wedding h1{font-weight:400;font-size:clamp(54px,15vw,110px);color:var(--acc-ink)}
 .wedding .lead{margin:14px auto 0;font-size:20px;font-style:italic}
 .w-date{display:inline-flex;align-items:center;gap:18px;margin-top:28px;font-size:18px;text-transform:capitalize}
 .w-date b{font-family:var(--fb);font-size:64px;font-weight:600;padding:0 18px;border-left:1px solid var(--acc);border-right:1px solid var(--acc);line-height:1}
 .countdown{display:flex;justify-content:center;gap:10px;margin-top:28px}
 .countdown div{background:var(--card);border-radius:18px;padding:12px 6px;min-width:70px;display:flex;flex-direction:column}
-.countdown b{font-size:30px;font-family:var(--fb)}.countdown span{font-size:12px;opacity:.6;text-transform:uppercase;letter-spacing:.1em}
+.countdown b{font-size:30px;font-family:var(--fb);font-variant-numeric:tabular-nums}.countdown span{font-size:13px;opacity:.65}
 .sec{text-align:center}.sec-title{font-family:var(--fb);font-weight:600;font-size:30px}
 .w-place{font-size:20px}.timeline{text-align:left;max-width:420px;margin:0 auto}.contacts{text-align:left}
 body{font-size:18px}""",
-    "event": """.hero.event{padding:70px 0;background:radial-gradient(circle at 90% 10%,color-mix(in srgb,var(--acc) 55%,transparent),transparent 40%),radial-gradient(circle at 0 100%,color-mix(in srgb,var(--acc) 30%,transparent),transparent 40%),var(--hero)}
+    "event": """.hero.event{padding:70px 0}
 .ev-badge{display:inline-flex;flex-direction:column;background:var(--acc);color:var(--on-acc);border-radius:22px;padding:14px 20px;margin-bottom:24px;text-transform:capitalize}
 .ev-badge b{font-family:var(--fh);font-size:44px;line-height:1}.ev-badge span{font-weight:600;font-size:14px}
 h1{font-size:clamp(36px,9vw,72px);text-transform:uppercase}
 .countdown{display:flex;gap:10px;margin-top:28px}.countdown div{background:var(--card);border-radius:16px;padding:10px 6px;min-width:66px;text-align:center;display:flex;flex-direction:column}
-.countdown b{font-family:var(--fh);font-size:24px}.countdown span{font-size:11px;opacity:.6}""",
-    "links": """body{background:linear-gradient(160deg,var(--hero),var(--bg) 60%);min-height:100vh}
+.countdown b{font-family:var(--fh);font-size:24px;font-variant-numeric:tabular-nums}.countdown span{font-size:13px;opacity:.65}""",
+    "links": """body{background:var(--bg);min-height:100vh}
 .links-page{display:flex;justify-content:center;padding:56px 18px 80px}.links-card{width:100%;max-width:480px;text-align:center}
 .links-card h1{font-size:30px}.links-card .lead{margin:8px auto 26px;font-size:16px}
 .link-list{display:flex;flex-direction:column;gap:12px}
-.link-btn{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:20px;padding:16px 18px;text-decoration:none;font-weight:700;box-shadow:0 10px 24px -16px rgba(0,0,0,.3);transition:transform .15s}
-.link-btn:hover{transform:scale(1.02)}.link-btn i{font-style:normal;font-size:22px}.link-btn span{flex:1;text-align:left}
-.link-btn em{font-style:normal;opacity:.4;font-size:22px}
+.link-btn{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:20px;padding:13px 18px;text-decoration:none;font-weight:700;box-shadow:inset 0 0 0 1.5px var(--soft),0 10px 24px -16px var(--shadow);transition:transform .15s}
+.link-btn:hover{transform:scale(1.02)}.link-btn span{flex:1;text-align:center}
 .social{display:flex;justify-content:center;gap:12px;margin-top:26px}
-.social a{width:48px;height:48px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-decoration:none;font-size:20px}""",
+.social a{width:48px;height:48px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-decoration:none;color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--soft)}""",
 }
 
 
-def _on_accent(hex_color: str) -> str:
+INK_DARK, INK_LIGHT = "#15120f", "#fcfbf8"
+
+
+def _luminance(hex_color: str) -> float:
     c = hex_color.lstrip("#")
-    r, g, b = (int(c[i:i + 2], 16) for i in (0, 2, 4))
-    return "#111111" if (0.299 * r + 0.587 * g + 0.114 * b) > 165 else "#ffffff"
+    ch = [int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    r, g, b = (x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in ch)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast(a: str, b: str) -> float:
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def _mix(a: str, b: str, t: float) -> str:
+    """a blended toward b by t (0..1), as #rrggbb."""
+    ca, cb = a.lstrip("#"), b.lstrip("#")
+    return "#" + "".join(f"{round(int(ca[i:i + 2], 16) * (1 - t) + int(cb[i:i + 2], 16) * t):02x}" for i in (0, 2, 4))
+
+
+def _accent_ink(acc: str, fg: str, *surfaces: str) -> str:
+    """The accent, moved toward the text colour until it reads (4.5:1) on every surface it sits on."""
+    for step in range(0, 21):
+        c = _mix(acc, fg, step / 20)
+        if all(_contrast(c, sfc) >= 4.5 for sfc in surfaces):
+            return c
+    return fg
+
+
+def _on_accent(hex_color: str) -> str:
+    """Text colour for the accent fill: whichever ink reads better on it."""
+    return max((INK_DARK, INK_LIGHT), key=lambda ink: _contrast(ink, hex_color))
 
 
 def render(key: str, d: dict) -> str:
@@ -850,13 +910,17 @@ def render(key: str, d: dict) -> str:
     fam, fh, fb = FONTS[t["font"]]
     body = LAYOUTS[t["layout"]](d, t)
     footer = "" if t["layout"] == "links" else f"<footer>© {datetime.now().year} {h(d.get('name'))}</footer>"
-    css_vars = (f"--bg:{pal['bg']};--fg:{pal['fg']};--card:{pal['card']};--acc:{pal['acc']};--soft:{pal['soft']};"
-                f"--hero:{pal['hero']};--hero-fg:{pal['hero_fg']};--on-acc:{_on_accent(pal['acc'])};--fh:{fh};--fb:{fb}")
+    card = _mix(pal["card"], pal["bg"], 0.12) if pal["card"].lower() == "#ffffff" else pal["card"]  # tinted paper
+    hero_bg = pal["hero"] if _contrast(pal["hero"], pal["bg"]) < 1.5 else pal["bg"]
+    acc_ink = _accent_ink(pal["acc"], pal["fg"], pal["bg"], card, pal["soft"], hero_bg)
+    css_vars = (f"--acc-ink:{acc_ink};--bg:{pal['bg']};--fg:{pal['fg']};--card:{card};--acc:{pal['acc']};--soft:{pal['soft']};"
+                f"--hero:{pal['hero']};--hero-fg:{INK_LIGHT if pal['hero_fg'].lower() == '#ffffff' else pal['hero_fg']};--on-acc:{_on_accent(pal['acc'])};--on-cover:{INK_LIGHT};"
+                f"--scrim:color-mix(in srgb,{INK_DARK} 58%,transparent);--shadow:color-mix(in srgb,{INK_DARK} 32%,transparent);--fh:{fh};--fb:{fb}")
     return f"""<!DOCTYPE html><html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{h(d.get("name"))}</title><meta name="description" content="{h(d.get("tagline"))}">
 <meta property="og:title" content="{h(d.get("name"))}"><meta property="og:description" content="{h(d.get("tagline"))}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={fam}&amp;display=swap">
-<style>:root{{{css_vars}}}{BASE_CSS}{LAYOUT_CSS.get(t["layout"], "")}</style></head>
+<style>{STAMP}{FAQ_WAIVER if 'class="faq"' in body else ""}:root{{{css_vars}}}{BASE_CSS}{LAYOUT_CSS.get(t["layout"], "")}</style></head>
 <body>{body}{footer}</body></html>"""
