@@ -387,3 +387,30 @@ select { width: auto; padding: 6px 8px; border-radius: 10px; background: var(--f
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- ready-made templates ---------- */
+.section-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 0; }
+.section-head h3 { font-size: 17px; }
+.tpl-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
+  color: var(--accent); background: var(--accent-soft); padding: 5px 10px; border-radius: 999px; }
+.tpl-list { display: flex; flex-direction: column; gap: 10px; }
+.tpl-card { border: 0; background: var(--card); border-radius: 22px; padding: 14px; box-shadow: var(--raise);
+  display: flex; align-items: center; gap: 12px; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.tpl-card:active { transform: scale(.98); }
+.tpl-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.tpl-text b { font-weight: 650; }
+.tpl-kind { font-size: 12px; font-weight: 600; color: var(--hint); background: var(--card-2); padding: 4px 9px; border-radius: 999px; }
+.tf-head { display: flex; flex-direction: column; gap: 2px; }
+.tf-field { display: flex; flex-direction: column; gap: 6px; }
+.tf-field > label { font-size: 13px; font-weight: 600; color: var(--hint); padding-left: 4px; }
+.tf-req { color: var(--accent); }
+.tf-list { display: flex; flex-direction: column; gap: 8px; }
+.tf-row { display: flex; gap: 6px; align-items: flex-start; background: var(--card-2); border-radius: 18px; padding: 8px; }
+.tf-row-fields { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card-form .tf-row input, .card-form .tf-row textarea { background: var(--card); }
+.tf-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.tf-themes { display: flex; gap: 10px; }
+.tf-swatch { width: 40px; height: 40px; border-radius: 14px; border: 3px solid transparent; display: grid; place-items: center; cursor: pointer; }
+.tf-swatch.on { border-color: var(--text); }
+.tf-toggle { display: flex; align-items: center; gap: 10px; font-weight: 400; }
+.tf-toggle input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }

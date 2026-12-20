@@ -7,6 +7,8 @@ owner credits; bots sleep while the owner's plan is inactive.
 """
 import logging
 import secrets
+import time
+from html import escape
 
 from sqlalchemy.orm import Session
 
@@ -14,7 +16,7 @@ from .. import billing
 from ..config import get_settings, load_prompt
 from ..llm import claude
 from ..models import Project, User
-from . import crypto, tg
+from . import crypto, templates, tg
 
 log = logging.getLogger(__name__)
 
@@ -89,6 +91,83 @@ async def disconnect(project: Project) -> None:
         log.warning("deleteWebhook for project %s failed: %s", project.id, e)
 
 
+async def create_from_template(db: Session, user: User, token: str, template: str, data: dict) -> Project:
+    data = templates.clean("bot", template, data)
+    me = await connect(token)
+    existing = db.query(Project).filter(Project.kind == "bot",
+                                        Project.bot_username == me.get("username", "")).one_or_none()
+    if existing and existing.user_id != user.id:
+        raise BotError("Bu bot boshqa foydalanuvchiga ulangan")
+    taken = billing.charge(db, user, billing.COSTS["bot_create"], "bot_create")
+    from .sites import new_slug
+
+    project = existing or Project(user_id=user.id, kind="bot", slug=new_slug())
+    project.title = data.get("name") or me.get("first_name", "Bot")
+    project.brief = ""
+    project.template = template
+    project.data = data
+    project.system_prompt = ""
+    project.bot_username = me.get("username", "")
+    project.bot_token_enc = crypto.encrypt(token)
+    project.bot_secret = secrets.token_urlsafe(24)
+    if not existing:
+        db.add(project)
+    db.commit()
+    db.refresh(project)
+    try:
+        await set_webhook(project, token)
+        await tg.call("setMyCommands", token=token, commands=[{"command": "start", "description": "Bosh menyu"}])
+    except tg.TelegramError as e:
+        billing.refund(db, user, taken, "bot_create")
+        raise BotError(f"Webhook o'rnatilmadi: {e}") from e
+    billing.mark_quest(db, user, "bot")
+    return project
+
+
+# chats that pressed "Ariza qoldirish": (project_id, chat_id) -> deadline
+_awaiting_order: dict[tuple[int, int], float] = {}
+ORDER_WINDOW = 15 * 60
+
+
+async def handle_template(db: Session, project: Project, owner: User, msg: dict, token: str) -> None:
+    d = project.data or {}
+    chat_id = msg["chat"]["id"]
+    text = msg["text"].strip()
+    kb = {"reply_markup": templates.bot_keyboard(d), "parse_mode": "HTML"}
+    key = (project.id, chat_id)
+    reply_to = (msg.get("reply_to_message") or {}).get("text") or ""
+
+    if text.startswith("/start"):
+        _awaiting_order.pop(key, None)
+        await tg.send_message(chat_id, templates.bot_welcome(d), token=token, **kb)
+        return
+    if text == templates.BTN_CATALOG:
+        out = templates.bot_catalog(d)
+    elif text == templates.BTN_FAQ:
+        out = templates.bot_faq(d)
+    elif text == templates.BTN_CONTACT:
+        out = templates.bot_contacts(d)
+    elif text == templates.BTN_ORDER and d.get("orders"):
+        _awaiting_order[key] = time.monotonic() + ORDER_WINDOW
+        await tg.send_message(chat_id, templates.ORDER_PROMPT, token=token,
+                              reply_markup={"force_reply": True, "input_field_placeholder": "Arizangiz…"})
+        return
+    elif d.get("orders") and (_awaiting_order.pop(key, 0) > time.monotonic()
+                              or reply_to == templates.ORDER_PROMPT):
+        sender = msg.get("from") or {}
+        who = escape(" ".join(filter(None, [sender.get("first_name"), sender.get("last_name")])) or "Mijoz")
+        if sender.get("username"):
+            who += f" (@{escape(sender['username'])})"
+        # Owner gets it from Riko's own bot: they have started Riko, maybe not their own bot.
+        await tg.send_message(owner.tg_id, f"📩 <b>Yangi ariza</b> — @{escape(project.bot_username)}\n"
+                                           f"👤 {who}\n\n{escape(text[:3500])}", parse_mode="HTML")
+        out = "✅ Arizangiz qabul qilindi! Tez orada siz bilan bog'lanamiz."
+    else:
+        out = templates.match_faq(d, text) or "Quyidagi tugmalardan birini tanlang 👇"
+    for part in templates.chunks(out):
+        await tg.send_message(chat_id, part, token=token, **kb)
+
+
 async def handle_update(db: Session, project: Project, update: dict) -> None:
     msg = update.get("message") or {}
     chat_id = (msg.get("chat") or {}).get("id")
@@ -102,6 +181,9 @@ async def handle_update(db: Session, project: Project, update: dict) -> None:
     billing.refresh_plan(db, owner)
     if not billing.plan_active(owner):
         await tg.send_message(chat_id, "Bot hozircha dam olmoqda. Keyinroq yozing 🙏", token=token)
+        return
+    if project.template:
+        await handle_template(db, project, owner, msg, token)
         return
     if text.startswith("/start"):
         text = "Salom! O'zingni tanishtir va nima yordam bera olishingni qisqa ayt."

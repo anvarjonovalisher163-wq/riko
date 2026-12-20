@@ -112,6 +112,9 @@ class Project(Base):
     bot_username: Mapped[str] = mapped_column(String(64), default="")
     bot_secret: Mapped[str] = mapped_column(String(64), default="")
     system_prompt: Mapped[str] = mapped_column(Text, default="")
+    # template projects (no AI): template key + the owner's filled-in fields
+    template: Mapped[str] = mapped_column(String(32), default="")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

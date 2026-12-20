@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -9,7 +9,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..deps import current_user
 from ..models import Project, User, utcnow
-from ..services import sites, userbots
+from ..services import sites, templates, userbots
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -18,7 +18,8 @@ def project_out(p: Project) -> dict:
     base = get_settings().public_base_url.rstrip("/")
     return {"id": p.id, "kind": p.kind, "title": p.title, "brief": p.brief,
             "url": f"https://t.me/{p.bot_username}" if p.kind == "bot" else f"{base}/s/{p.slug}",
-            "bot_username": p.bot_username, "updated_at": p.updated_at.isoformat()}
+            "bot_username": p.bot_username, "template": p.template or "",
+            "data": (p.data or {}) if p.template else None, "updated_at": p.updated_at.isoformat()}
 
 
 def own(db: Session, user: User, project_id: int) -> Project:
@@ -32,6 +33,73 @@ def own(db: Session, user: User, project_id: int) -> Project:
 def list_projects(user: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.query(Project).filter(Project.user_id == user.id).order_by(Project.updated_at.desc()).all()
     return [project_out(p) for p in rows]
+
+
+@router.get("/templates")
+def list_templates():
+    return templates.specs()
+
+
+class SiteFromTemplate(BaseModel):
+    template: str = Field(max_length=32)
+    data: dict[str, Any]
+
+
+@router.post("/site-template")
+def create_site_from_template(body: SiteFromTemplate, user: User = Depends(current_user),
+                              db: Session = Depends(get_db)):
+    try:
+        data = templates.clean("site", body.template, body.data)
+    except templates.TemplateError as e:
+        raise HTTPException(400, str(e)) from e
+    billing.charge(db, user, billing.COSTS["site_template"], "site_template")
+    p = Project(user_id=user.id, kind="site", title=data["name"], slug=sites.new_slug(),
+                template=body.template, data=data, html=templates.render_site(body.template, data))
+    db.add(p)
+    db.commit()
+    billing.mark_quest(db, user, "site")
+    return project_out(p)
+
+
+class BotFromTemplate(BaseModel):
+    token: str = Field(min_length=20, max_length=100, pattern=r"^\d+:[A-Za-z0-9_-]+$")
+    template: str = Field(max_length=32)
+    data: dict[str, Any]
+
+
+@router.post("/bot-template")
+async def create_bot_from_template(body: BotFromTemplate, user: User = Depends(current_user),
+                                   db: Session = Depends(get_db)):
+    try:
+        p = await userbots.create_from_template(db, user, body.token, body.template, body.data)
+    except (userbots.BotError, templates.TemplateError) as e:
+        raise HTTPException(400, str(e)) from e
+    return project_out(p)
+
+
+class DataEdit(BaseModel):
+    data: dict[str, Any]
+
+
+@router.put("/{project_id}/data")
+def edit_template_data(project_id: int, body: DataEdit, user: User = Depends(current_user),
+                       db: Session = Depends(get_db)):
+    """Free: re-render a template site / update a template bot's answers."""
+    p = own(db, user, project_id)
+    if not p.template:
+        raise HTTPException(400, "Bu loyiha shablondan yaratilmagan")
+    kind = "bot" if p.kind == "bot" else "site"
+    try:
+        data = templates.clean(kind, p.template, body.data)
+    except templates.TemplateError as e:
+        raise HTTPException(400, str(e)) from e
+    p.data = data
+    p.title = data.get("name") or p.title
+    if kind == "site":
+        p.html = templates.render_site(p.template, data)
+    p.updated_at = utcnow()
+    db.commit()
+    return project_out(p)
 
 
 class SiteCreate(BaseModel):

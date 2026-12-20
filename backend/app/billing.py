@@ -25,6 +25,7 @@ COSTS = {
     "video": 30,
     "site": 25,
     "site_edit": 10,
+    "site_template": 5,
     "bot_create": 5,
     "bot_reply": 1,
     "reminder_agent": 2,
