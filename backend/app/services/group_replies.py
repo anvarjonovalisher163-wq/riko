@@ -21,6 +21,26 @@ def _rules() -> dict:
     return json.loads((BACKEND_DIR / "app" / "prompts" / "group_replies.json").read_text(encoding="utf-8"))
 
 
+def from_person(msg: dict) -> bool:
+    """True for messages written by people, including ones sent as a channel or as an anonymous admin.
+
+    Telegram puts its service bots (Channel_Bot, GroupAnonymousBot) in "from" for those, with the real
+    sender in "sender_chat"; channel posts auto-forwarded into the discussion group are skipped.
+    """
+    if msg.get("is_automatic_forward"):
+        return False
+    if msg.get("sender_chat"):
+        return True
+    return not (msg.get("from") or {}).get("is_bot")
+
+
+def sender_name(msg: dict) -> str:
+    chat = msg.get("sender_chat") or {}
+    if chat and chat.get("id") != (msg.get("chat") or {}).get("id"):
+        return chat.get("title") or ""
+    return "" if chat else (msg.get("from") or {}).get("first_name") or ""
+
+
 def is_addressed(msg: dict, bot_username: str) -> bool:
     text = msg.get("text") or msg.get("caption") or ""
     uname = bot_username.lower().lstrip("@")

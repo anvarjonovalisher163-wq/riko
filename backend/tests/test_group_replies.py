@@ -90,3 +90,29 @@ def test_rule_replies_carry_emoji():
     rng = random.Random(3)
     text, mood = group_replies.pick_reply("Riko rahmat!", "Ali", rng)
     assert mood == "thanks" and "[[" in text
+
+
+def test_replies_to_people_posting_as_channel_or_anonymous_admin(client, monkeypatch):
+    sent = []
+
+    async def fake_call(method, token=None, chat_id=None, text=None, **extra):
+        sent.append((chat_id, text, extra))
+
+    monkeypatch.setattr(tg, "call", fake_call)
+    group_replies._last_reply.clear()
+
+    as_channel = gmsg("Riko yordam berolasanmi bu masalada", mid=11, chat=-3, is_bot=True,
+                      reply_to="someone")
+    as_channel["from"] = {"id": 136817688, "first_name": "Channel", "is_bot": True, "username": "Channel_Bot"}
+    as_channel["sender_chat"] = {"id": -1009, "type": "channel", "title": "Alisher | Blog"}
+    assert group_replies.from_person(as_channel)
+    assert group_replies.sender_name(as_channel) == "Alisher | Blog"
+    client.post("/tg/hook-secret", headers=HOOK, json={"update_id": 10, "message": as_channel})
+    assert len(sent) == 1 and sent[0][2]["reply_parameters"]["message_id"] == 11
+
+    anon_admin = gmsg("Riko salom", mid=12, chat=-4, is_bot=True)
+    anon_admin["sender_chat"] = {"id": -4, "type": "supergroup", "title": "Guruh"}
+    assert group_replies.from_person(anon_admin) and group_replies.sender_name(anon_admin) == ""
+
+    channel_post = dict(as_channel, is_automatic_forward=True)
+    assert not group_replies.from_person(channel_post)

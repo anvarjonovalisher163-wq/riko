@@ -53,7 +53,7 @@ async def webhook(secret: str, request: Request, background: BackgroundTasks,
     chat_type = (msg.get("chat") or {}).get("type")
     if msg and chat_type in ("group", "supergroup"):
         # groups and channel comment threads: answer only when Riko is addressed
-        if (msg.get("text") or msg.get("caption")) and not (msg.get("from") or {}).get("is_bot") \
+        if (msg.get("text") or msg.get("caption")) and group_replies.from_person(msg) \
                 and group_replies.is_addressed(msg, s.bot_username):
             background.add_task(handle_group_mention, msg)
         return {"ok": True}
@@ -79,7 +79,7 @@ async def handle_group_mention(msg: dict) -> None:
     chat_id = msg["chat"]["id"]
     if not group_replies.allow(chat_id):
         return
-    who = (msg.get("from") or {}).get("first_name") or ""
+    who = group_replies.sender_name(msg)
     text = await group_replies.answer(msg.get("text") or msg.get("caption") or "", who)
     reply = {"reply_parameters": {"message_id": msg["message_id"], "allow_sending_without_reply": True}}
     try:
