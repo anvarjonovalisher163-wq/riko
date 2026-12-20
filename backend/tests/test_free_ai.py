@@ -59,3 +59,17 @@ def test_no_ai_key_gives_clear_message(db, monkeypatch):
     db.commit()
     text, _ = asyncio.run(agent.run_turn_collect(db, u, d, "salom"))
     assert "AI hali ulanmagan" in text
+
+
+def test_one_shot_calls_fall_back_to_free(monkeypatch):
+    from app.llm import claude
+    settings_with(monkeypatch, anthropic_api_key="", free_ai_api_key="k", free_ai_provider="gemini")
+    seen = {}
+
+    async def fake(system, text, max_tokens=0):
+        seen.update(system=system, max_tokens=max_tokens)
+        return "<html>ok</html>"
+
+    monkeypatch.setattr(free, "complete", fake)
+    out = asyncio.run(claude.complete("m", "SITE PROMPT", "gul do'koni", max_tokens=64000, tools=[{}]))
+    assert out == "<html>ok</html>" and seen == {"system": "SITE PROMPT", "max_tokens": 32000}

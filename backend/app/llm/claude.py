@@ -35,7 +35,15 @@ def text_of(message) -> str:
 
 async def complete(model_id: str, system: str, user_text: str, *, max_tokens: int = 4000,
                    effort: str | None = "low", tools: list | None = None) -> str:
-    """One-shot request (streamed, so long outputs don't hit HTTP timeouts)."""
+    """One-shot request (streamed, so long outputs don't hit HTTP timeouts).
+
+    Without an Anthropic key this falls back to the free model, so sites, user bots
+    and agent reminders keep working (no server tools such as web search there).
+    """
+    if not get_settings().anthropic_api_key:
+        from . import free
+        if free.enabled():
+            return await free.complete(system, user_text, max_tokens=min(max_tokens, 32000))
     kwargs = dict(
         model=model_id,
         max_tokens=max_tokens,

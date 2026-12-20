@@ -32,14 +32,15 @@ def enabled() -> bool:
     return config() is not None
 
 
-def client() -> openai.AsyncOpenAI:
+def client(timeout: float = 60) -> openai.AsyncOpenAI:
     base, key, _ = config()
-    return openai.AsyncOpenAI(base_url=base, api_key=key, timeout=60, max_retries=1)
+    return openai.AsyncOpenAI(base_url=base, api_key=key, timeout=timeout, max_retries=1)
 
 
 async def complete(system: str, user_text: str, *, max_tokens: int = 1500) -> str:
     _, _, model = config()
-    r = await client().chat.completions.create(
+    # long outputs (whole HTML pages) take minutes on free tiers
+    r = await client(timeout=60 if max_tokens <= 4000 else 600).chat.completions.create(
         model=model, max_tokens=max_tokens,
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user_text}],
     )
