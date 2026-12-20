@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, haptic, tg } from './api'
-import { TabIcon } from './components/ui'
-import { ConfirmHost, Toaster } from './components/feedback'
+import { TabIcon, ready } from './components/ui'
+import { ConfirmHost, Toaster, toast } from './components/feedback'
 import { currentTheme, onThemeChange } from './theme'
 import ModelSheet from './components/ModelSheet'
 import Mascot, { mascotSrc } from './components/Mascot'
@@ -38,7 +38,15 @@ export default function App() {
   }, [])
   useEffect(() => { refresh() }, [refresh])
 
-  const push = (name, props = {}) => setStack((s) => [...s, { name, ...props }])
+  const push = (name, props = {}) => {
+    const kind = props.kind || 'image'
+    if (name === 'create' && !ready(me, kind)) {
+      haptic('light')
+      toast(`${kind === 'video' ? 'Video' : 'Rasm'} yaratish tez kunda ishga tushadi 🛠`)
+      return
+    }
+    setStack((s) => [...s, { name, ...props }])
+  }
   const pop = () => { setStack((s) => s.slice(0, -1)); refresh() }
   const top = stack[stack.length - 1]
 

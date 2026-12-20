@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from .. import billing
 from ..db import get_db
 from ..deps import current_user
+from ..features import SOON, features
 from ..models import Generation, User
 from ..services import imagegen, videogen
 
@@ -34,6 +35,8 @@ class Create(BaseModel):
 
 @router.post("")
 async def create(body: Create, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not features()[body.kind]:
+        raise HTTPException(503, SOON[body.kind])
     cost = billing.COSTS[body.kind]
     taken = billing.charge(db, user, cost, body.kind)
     g = Generation(user_id=user.id, kind=body.kind, prompt=body.prompt, cost=cost,

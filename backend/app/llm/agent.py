@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from .. import billing
 from ..config import get_settings, load_prompt
+from ..features import NOT_READY, SOON, features
 from ..models import Dialog, Generation, Message, Project, Reminder, User, utcnow
 from ..services import imagegen, reminders, sites, videogen
 from . import claude, free
@@ -170,6 +171,10 @@ async def run_tool(ctx: ToolContext, name: str, raw_input: Any) -> str:
         db.commit()
         return '{"ok": true}'
 
+    if name in ("generate_image", "generate_video"):
+        kind = "image" if name == "generate_image" else "video"
+        if not features()[kind]:
+            raise ToolFailure(SOON[kind])
     if name == "generate_image":
         taken = billing.charge(db, user, billing.COSTS["image"], "image")
         try:
@@ -327,7 +332,7 @@ async def run_turn(db: Session, user: User, dialog: Dialog, user_text: str) -> A
     if (model.provider == "anthropic" and not s.anthropic_api_key) or \
             (model.provider == "free" and not free.enabled()) or \
             (model.provider == "openai" and not s.openai_api_key):
-        yield {"type": "error", "message": "AI hali ulanmagan: serverda AI kaliti sozlanmagan."}
+        yield {"type": "error", "message": NOT_READY}
         return
 
     rows = _history(db, dialog)
@@ -361,7 +366,7 @@ async def run_turn(db: Session, user: User, dialog: Dialog, user_text: str) -> A
         log.error("provider error in dialog %s: %s", dialog.id, e)
         if not produced:
             billing.refund(db, user, taken, "chat")
-        yield {"type": "error", "message": "Model hozir javob bermayapti, birozdan keyin qayta urinib ko'ring."}
+        yield {"type": "error", "message": NOT_READY}
     finally:
         _close_turn(db, dialog, ctx.attachments, first_new_id)
     yield {"type": "done", "dialog_id": dialog.id}

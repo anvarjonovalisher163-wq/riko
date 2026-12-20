@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlarmClock, ArrowUp, Check, ChevronDown, Globe, Image as ImageIcon, Languages, MessageCircle, Plus, Send, Zap } from 'lucide-react'
 import { api, haptic } from '../api'
 import Mascot, { timeMood } from '../components/Mascot'
-import { Cell, Group, Icon } from '../components/ui'
+import { Cell, Group, Icon, ready } from '../components/ui'
 import { toast } from '../components/feedback'
 import { SKILLS, skillBody } from '../skills'
 
@@ -60,7 +60,7 @@ export default function Agent({ me, openChat, openPro, openModels, push }) {
         <h1>Bugun nima<br />qilamiz?</h1>
         <div className="chips">
           {QUICK.map((q) => (
-            <button key={q.label} className="chip"
+            <button key={q.label} className={`chip${q.create && !ready(me, q.create) ? ' dim' : ''}`}
                     onClick={() => (q.create ? push('create', { kind: q.create }) : openChat(q.draft))}>
               <q.icon size={15} />{q.label}
             </button>

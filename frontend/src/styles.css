@@ -463,3 +463,12 @@ select { width: auto; padding: 6px 8px; border-radius: 10px; background: var(--f
   display: grid; place-items: center; cursor: pointer; }
 .tf-emoji { max-width: 140px; }
 .spin { animation: spin 1s linear infinite; }
+
+/* ---------- coming soon ---------- */
+.soon { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--accent);
+  background: var(--accent-soft); padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.dim { opacity: .55; }
+.new-card .soon { margin-top: 2px; }
+.tpl { position: relative; }
+.tpl-soon { position: absolute; top: 10px; left: 10px; font-size: 11px; font-weight: 700; background: #000a; color: #fff;
+  padding: 4px 9px; border-radius: 999px; }

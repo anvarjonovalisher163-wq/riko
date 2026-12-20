@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from ..config import get_settings
 from ..db import SessionLocal
 from ..deps import get_or_create_user
+from ..features import NOT_READY
 from ..llm import agent
 from ..models import Dialog
 from ..services import group_replies, tg
@@ -114,6 +115,7 @@ async def handle_text(msg: dict) -> None:
         except tg.TelegramError:
             pass
         answer, attachments = await agent.run_turn_collect(db, user, dialog, text)
+        answer = answer or NOT_READY
         if answer:
             await tg.send_message(chat_id, answer)
         for att in attachments:
@@ -126,6 +128,6 @@ async def handle_text(msg: dict) -> None:
                 log.warning("sending attachment failed: %s", e)
     except Exception:  # noqa: BLE001
         log.exception("DM handling failed")
-        await tg.send_message(chat_id, "Kechirasiz, xatolik yuz berdi. Birozdan keyin qayta yozing.")
+        await tg.send_message(chat_id, NOT_READY)
     finally:
         db.close()

@@ -58,7 +58,7 @@ def test_no_ai_key_gives_clear_message(db, monkeypatch):
     db.add(d)
     db.commit()
     text, _ = asyncio.run(agent.run_turn_collect(db, u, d, "salom"))
-    assert "AI hali ulanmagan" in text
+    assert "to'liq ishga tushgani yo'q" in text
 
 
 def test_one_shot_calls_fall_back_to_free(monkeypatch):
@@ -73,3 +73,35 @@ def test_one_shot_calls_fall_back_to_free(monkeypatch):
     monkeypatch.setattr(free, "complete", fake)
     out = asyncio.run(claude.complete("m", "SITE PROMPT", "gul do'koni", max_tokens=64000, tools=[{}]))
     assert out == "<html>ok</html>" and seen == {"system": "SITE PROMPT", "max_tokens": 32000}
+
+
+def test_features_mark_missing_keys_as_soon(client, auth, monkeypatch):
+    settings_with(monkeypatch, openai_api_key="", replicate_api_token="")
+    me = client.get("/api/me", headers=auth).json()
+    assert me["features"]["image"] is False and me["features"]["video"] is False
+    assert me["features"]["templates"] is True
+    r = client.post("/api/studio", headers=auth, json={"kind": "image", "prompt": "mushuk rasmi"})
+    assert r.status_code == 503 and "tez kunda" in r.json()["detail"].lower()
+    assert client.get("/api/me", headers=auth).json()["credits"] == me["credits"]  # nothing charged
+
+
+def test_dm_failure_says_not_launched(monkeypatch):
+    from app.routers import telegram
+    from app.services import tg
+
+    sent = []
+
+    async def fake_send(chat_id, text, **kw):
+        sent.append(text)
+
+    async def boom(*a, **k):
+        raise RuntimeError("provider down")
+
+    async def noop(*a, **k):
+        return True
+
+    monkeypatch.setattr(tg, "send_message", fake_send)
+    monkeypatch.setattr(tg, "call", noop)
+    monkeypatch.setattr(telegram.agent, "run_turn_collect", boom)
+    asyncio.run(telegram.handle_text({"from": {"id": 901, "first_name": "B"}, "chat": {"id": 901}, "text": "salom"}))
+    assert sent and "to'liq ishga tushgani yo'q" in sent[-1]

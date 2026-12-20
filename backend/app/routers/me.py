@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from .. import billing
 from ..db import get_db
 from ..deps import current_user
+from ..features import features
 from ..llm.registry import all_models
 from ..models import CreditTx, User
 
@@ -32,6 +33,7 @@ def profile(user: User) -> dict:
         "quests": [{"key": q, "done": q in (user.quests_done or [])} for q in billing.QUESTS],
         "quest_reward": billing.settings.quest_reward,
         "quest_reward_claimed": user.quest_reward_claimed,
+        "features": features(),
         "models": [{"key": m.key, "label": m.label, "tagline": m.tagline,
                     "cost": billing.COSTS[m.cost_key], "locked": m.key not in allowed}
                    for m in all_models()],

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AlarmClock, Banknote, Bitcoin, Bot, Cake, Check, Clapperboard, GraduationCap, Languages, Lightbulb, Mail, Monitor,
   Newspaper, Palette, PenLine, Plus, Presentation, Search, Telescope, UtensilsCrossed } from 'lucide-react'
 import { api, haptic } from '../api'
-import { Cell, Group, Icon } from '../components/ui'
+import { Cell, Group, Icon, Soon, ready } from '../components/ui'
 import { toast } from '../components/feedback'
 import { SKILLS, skillBody } from '../skills'
 
@@ -53,7 +53,7 @@ const SECTIONS = [
   },
 ]
 
-export default function Explore({ openChat, push }) {
+export default function Explore({ me, openChat, push }) {
   const [done, setDone] = useState({})
 
   const run = async (item) => {
@@ -80,7 +80,7 @@ export default function Explore({ openChat, push }) {
           {sec.items.map((it) => (
             <Cell key={it.title} icon={<Icon as={it.icon} tone={it.tone} />} title={it.title} badge={it.badge}
                   subtitle={it.sub} onClick={() => run(it)}
-                  right={it.skill ? <span className={`plus ${done[it.skill] ? 'on' : ''}`}>{done[it.skill] ? <Check size={16} strokeWidth={3} /> : <Plus size={18} />}</span> : undefined} />
+                  right={it.create && !ready(me, it.create) ? <Soon /> : it.skill ? <span className={`plus ${done[it.skill] ? 'on' : ''}`}>{done[it.skill] ? <Check size={16} strokeWidth={3} /> : <Plus size={18} />}</span> : undefined} />
           ))}
         </Group>
       ))}

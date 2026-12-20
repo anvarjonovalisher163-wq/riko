@@ -58,6 +58,10 @@ export function BackButton({ onClick, dark }) {
   )
 }
 
+/** Feature this server can't run yet (no key): shown as "Tez kunda". */
+export const ready = (me, key) => !me?.features || me.features[key] !== false
+export function Soon() { return <span className="soon">Tez kunda</span> }
+
 export function Screen({ title, onBack, children, className = '' }) {
   return (
     <div className={`screen enter ${className}`}>

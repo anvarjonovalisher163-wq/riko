@@ -1,7 +1,7 @@
 import { Bot, ChevronRight, Globe, Pencil, Presentation, Trash2, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, haptic, openLink } from '../api'
-import { Cell, Group, Icon, Screen } from '../components/ui'
+import { Cell, Group, Icon, Screen, ready } from '../components/ui'
 import { Skeleton, confirmSheet, toast } from '../components/feedback'
 import Mascot from '../components/Mascot'
 import TemplateCatalog, { Miniature } from '../components/TemplateCatalog'
@@ -44,7 +44,7 @@ function BotForm({ onDone, onCancel }) {
   )
 }
 
-export default function Projects({ onBack, refresh, openChat }) {
+export default function Projects({ me, onBack, refresh, openChat }) {
   const [items, setItems] = useState(null)
   const [botForm, setBotForm] = useState(false)
   const [specs, setSpecs] = useState(null)
@@ -101,9 +101,17 @@ export default function Projects({ onBack, refresh, openChat }) {
         <>
         <p className="muted small">Riko yasagan saytlar, taqdimotlar va botlar. Tarif faol ekan, ular 24/7 ishlaydi.</p>
         <div className="new-grid">
-          <button className="new-card" onClick={() => openChat('Menga bir sahifali sayt yasab ber: ')}><Icon as={Globe} tone="blue" />Sayt</button>
-          <button className="new-card" onClick={() => openChat('Shu mavzuda taqdimot tayyorla: ')}><Icon as={Presentation} tone="yellow" />Taqdimot</button>
-          <button className="new-card" onClick={() => setBotForm(true)}><Icon as={Bot} tone="green" />Bot</button>
+          {[
+            [Globe, 'blue', 'AI sayt', 'ai_sites', () => openChat('Menga bir sahifali sayt yasab ber: ')],
+            [Presentation, 'yellow', 'Taqdimot', 'ai_sites', () => openChat('Shu mavzuda taqdimot tayyorla: ')],
+            [Bot, 'green', 'AI bot', 'ai_bots', () => setBotForm(true)],
+          ].map(([icon, tone, label, feat, go]) => (
+            <button key={label} className={`new-card${ready(me, feat) ? '' : ' dim'}`}
+                    onClick={() => (ready(me, feat) ? go() : toast(`${label} tez kunda ishga tushadi 🛠`))}>
+              <Icon as={icon} tone={tone} />{label}
+              {!ready(me, feat) && <span className="soon">Tez kunda</span>}
+            </button>
+          ))}
         </div>
         </>
       )}
