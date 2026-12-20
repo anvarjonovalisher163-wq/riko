@@ -89,12 +89,18 @@ sleep 3
 curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null && echo "Riko ishlayapti (port $PORT)"
 
 if [ "$PROXY" = nginx ]; then
-  # own file for this domain only; other sites are left untouched
-  sed -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__PORT__/$PORT/g" "$APP/deploy/nginx-http.conf" > /etc/nginx/sites-available/riko
+  # own file for this domain only; other sites are left untouched.
+  # Written once: certbot adds the HTTPS block to it, so re-runs only update the port.
+  if [ ! -f /etc/nginx/sites-available/riko ]; then
+    sed -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__PORT__/$PORT/g" "$APP/deploy/nginx-http.conf" > /etc/nginx/sites-available/riko
+  else
+    sed -i -E "s#127\.0\.0\.1:[0-9]+#127.0.0.1:$PORT#" /etc/nginx/sites-available/riko
+  fi
   ln -sf /etc/nginx/sites-available/riko /etc/nginx/sites-enabled/riko
   nginx -t && systemctl reload nginx
-  if [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
-    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect
+  if ! grep -q "listen 443" /etc/nginx/sites-available/riko; then
+    # first run gets a certificate; a later run with an existing one re-adds the HTTPS block
+    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect --reinstall
   fi
   nginx -t && systemctl reload nginx
 else
