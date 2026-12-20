@@ -115,6 +115,7 @@ def test_live_reply_animates_then_becomes_answer(monkeypatch):
     edits = [p["text"] for m, p in calls if m == "editMessageText"]
     assert any(e.startswith("💻 Yozyapman.") or "Yozyapman." in e for e in edits)   # dots move
     assert any("Ishlayapman: Eslatma qo'yilmoqda" in e for e in edits)
-    assert any(e.endswith("▍") and "Tayyor &lt;b&gt;" in e for e in edits)          # streamed text, escaped
+    assert not any("Tayyor" in e for e in edits[:-1])                               # no half answers
+    assert "Yozyapman" in edits[-2]                                                  # animating until the end
     assert edits[-1] == "Tayyor &lt;b&gt;!"                                         # final answer, same message
     assert all(p.get("message_id") == 77 for m, p in calls if m == "editMessageText")
