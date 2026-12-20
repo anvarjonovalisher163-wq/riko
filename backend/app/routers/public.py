@@ -53,6 +53,19 @@ def site(slug: str):
     })
 
 
+@router.get("/t/{key}", response_class=HTMLResponse)
+def template_preview(key: str):
+    """Catalog preview of a site template filled with its sample data."""
+    from ..services import site_templates
+
+    t = site_templates.get(key)
+    if t is None:
+        raise HTTPException(404)
+    sample = {**t["sample"], "theme": next(iter(t["palettes"]))}
+    return HTMLResponse(site_templates.render(key, sample), headers={
+        "Content-Security-Policy": SANDBOX_CSP, "X-Robots-Tag": "noindex", "Cache-Control": "public, max-age=600"})
+
+
 @router.post("/ub/{project_id}")
 async def user_bot_webhook(project_id: int, request: Request, background: BackgroundTasks,
                            x_telegram_bot_api_secret_token: str | None = Header(default=None)):

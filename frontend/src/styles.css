@@ -414,3 +414,52 @@ select { width: auto; padding: 6px 8px; border-radius: 10px; background: var(--f
 .tf-swatch.on { border-color: var(--text); }
 .tf-toggle { display: flex; align-items: center; gap: 10px; font-weight: 400; }
 .tf-toggle input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+
+/* ---------- site catalog ---------- */
+.catalog-banner { border: 0; font: inherit; color: var(--on-ink); background: var(--ink); border-radius: 26px; padding: 14px;
+  display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer; box-shadow: var(--raise); overflow: hidden; }
+.catalog-banner:active { transform: scale(.98); }
+.cb-minis { display: flex; flex: none; width: 128px; height: 100px; position: relative; }
+.cb-mini { position: absolute; width: 62px; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 20px -6px #0008; top: 6px; }
+.cb-mini:nth-child(1) { left: 0; transform: rotate(-8deg); }
+.cb-mini:nth-child(2) { left: 33px; top: 0; z-index: 2; }
+.cb-mini:nth-child(3) { left: 66px; transform: rotate(8deg); }
+.cb-mini .mini { max-height: 100px; }
+.cb-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.cb-text b { font-size: 19px; }
+.cb-text span { font-size: 13px; opacity: .7; line-height: 1.35; }
+.mini { position: relative; overflow: hidden; width: 100%; pointer-events: none; background: var(--card-2); }
+.mini iframe { border: 0; position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.catalog-intro { padding: 2px 4px; }
+.catalog-intro h3 { font-size: 22px; }
+.chips.scroll { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
+.chips.scroll::-webkit-scrollbar { display: none; }
+.chip.on { background: var(--ink); color: var(--on-ink); }
+.catalog { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cat-card { border: 0; padding: 0; font: inherit; color: var(--text); background: var(--card); border-radius: 22px; overflow: hidden;
+  text-align: left; box-shadow: var(--raise); cursor: pointer; display: flex; flex-direction: column; }
+.cat-card:active { transform: scale(.97); }
+.cat-card .mini { max-height: 250px; border-bottom: 1px solid var(--card-2); }
+.cat-meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
+.cat-meta b { font-size: 15px; }
+.cat-meta .small { line-height: 1.3; font-size: 12px; }
+.page-preview { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column; animation: up .25s ease; }
+.pp-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+.pp-bar b { font-size: 16px; text-align: center; }
+.page-preview iframe { flex: 1; border: 0; width: 100%; background: #fff; }
+.pp-action { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); }
+.pp-action .btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; }
+.tf-clear { align-self: flex-start; margin-top: 6px; border: 0; background: var(--card-2); color: var(--hint); font: inherit; font-size: 13px;
+  border-radius: 999px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.tf-actions { display: flex; gap: 8px; }
+.tf-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.tf-image { position: relative; width: 100%; }
+.tf-image img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 18px; display: block; cursor: pointer; }
+.tf-img-add { width: 100%; height: 96px; border: 2px dashed color-mix(in srgb, var(--hint) 40%, transparent); background: var(--card-2);
+  color: var(--hint); border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; cursor: pointer; }
+.tf-image.small { width: 64px; flex: none; }
+.tf-image.small img, .tf-image.small .tf-img-add { width: 64px; height: 64px; border-radius: 14px; }
+.tf-img-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: #000a; color: #fff;
+  display: grid; place-items: center; cursor: pointer; }
+.tf-emoji { max-width: 140px; }
+.spin { animation: spin 1s linear infinite; }

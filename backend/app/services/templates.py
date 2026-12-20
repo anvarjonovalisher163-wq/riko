@@ -6,15 +6,6 @@ with buttons. Every user-supplied value is escaped, so a template page
 carries no code its owner wrote.
 """
 from html import escape
-from urllib.parse import quote
-
-THEMES = {
-    "ink": ("#17181c", "#f4f5f7", "#5a6cf0"),
-    "ocean": ("#0f3d63", "#eef5fb", "#1f8fd6"),
-    "rose": ("#5b1f36", "#fbf1f4", "#e0507e"),
-    "forest": ("#173d2c", "#eff7f1", "#2f9e63"),
-    "sun": ("#4a2f05", "#fdf6e9", "#e8930c"),
-}
 
 ITEM_FIELDS = [
     {"key": "name", "label": "Nomi", "max": 80},
@@ -28,8 +19,6 @@ FAQ_FIELDS = [
 
 _NAME = {"key": "name", "label": "Nomi", "type": "text", "max": 80, "required": True,
          "placeholder": "Masalan: Gulzor do'koni"}
-_TAGLINE = {"key": "tagline", "label": "Shior", "type": "text", "max": 140,
-            "placeholder": "Bir jumlada: nima qilasiz?"}
 _ABOUT = {"key": "about", "label": "Biz haqimizda", "type": "textarea", "max": 1200}
 _CONTACTS = [
     {"key": "phone", "label": "Telefon", "type": "text", "max": 30, "placeholder": "+998 90 123 45 67"},
@@ -38,34 +27,6 @@ _CONTACTS = [
     {"key": "address", "label": "Manzil", "type": "text", "max": 160},
     {"key": "hours", "label": "Ish vaqti", "type": "text", "max": 80, "placeholder": "Har kuni 9:00–21:00"},
 ]
-_THEME = {"key": "theme", "label": "Rang", "type": "theme", "options": list(THEMES)}
-
-SITE_TEMPLATES = {
-    "card": {
-        "title": "Biznes vizitka", "desc": "Xizmatlar, kontaktlar va xarita bitta sahifada",
-        "items_label": "Xizmatlar",
-        "fields": [_NAME, _TAGLINE, _ABOUT,
-                   {"key": "items", "label": "Xizmatlar", "type": "list", "max": 20, "fields": ITEM_FIELDS},
-                   *_CONTACTS, _THEME],
-    },
-    "menu": {
-        "title": "Menyu / katalog", "desc": "Kafe, do'kon yoki oshxona uchun narxlar ro'yxati",
-        "items_label": "Menyu",
-        "fields": [_NAME, _TAGLINE,
-                   {"key": "items", "label": "Mahsulotlar", "type": "list", "max": 60, "fields": ITEM_FIELDS,
-                    "required": True},
-                   _ABOUT, *_CONTACTS, _THEME],
-    },
-    "portfolio": {
-        "title": "Portfolio", "desc": "Mutaxassis uchun: o'zi haqida, ishlari, bog'lanish",
-        "items_label": "Ishlarim",
-        "fields": [{**_NAME, "label": "Ism", "placeholder": "Masalan: Aziza Karimova"},
-                   {**_TAGLINE, "label": "Kasb", "placeholder": "Grafik dizayner"},
-                   {**_ABOUT, "label": "O'zim haqimda"},
-                   {"key": "items", "label": "Ishlarim", "type": "list", "max": 20, "fields": ITEM_FIELDS},
-                   *_CONTACTS[:3], _THEME],
-    },
-}
 
 BOT_TEMPLATES = {
     "business": {
@@ -90,13 +51,22 @@ class TemplateError(ValueError):
 
 
 def specs() -> dict:
-    pack = lambda d: [{"key": k, **{f: v[f] for f in ("title", "desc", "fields")}} for k, v in d.items()]  # noqa: E731
-    return {"sites": pack(SITE_TEMPLATES), "bots": pack(BOT_TEMPLATES), "themes": THEMES}
+    from . import site_templates
+
+    bots = [{"key": k, "title": v["title"], "desc": v["desc"], "fields": v["fields"]} for k, v in BOT_TEMPLATES.items()]
+    return {"sites": site_templates.specs(), "bots": bots, "categories": site_templates.CATEGORIES}
 
 
 def clean(kind: str, template: str, data: dict) -> dict:
     """Keep only known fields, trimmed to their limits."""
-    spec = (SITE_TEMPLATES if kind == "site" else BOT_TEMPLATES).get(template)
+    if kind == "site":
+        from . import site_templates
+
+        try:
+            return site_templates.clean(template, data)
+        except ValueError as e:
+            raise TemplateError(str(e)) from e
+    spec = BOT_TEMPLATES.get(template)
     if spec is None:
         raise TemplateError("Bunday shablon yo'q")
     if not isinstance(data, dict):
@@ -116,8 +86,6 @@ def clean(kind: str, template: str, data: dict) -> dict:
             out[f["key"]] = rows
         elif t == "toggle":
             out[f["key"]] = bool(v)
-        elif t == "theme":
-            out[f["key"]] = v if v in THEMES else "ink"
         else:
             out[f["key"]] = str(v or "").strip()[: f["max"]]
         if f.get("required") and not out[f["key"]]:
@@ -125,106 +93,10 @@ def clean(kind: str, template: str, data: dict) -> dict:
     return out
 
 
-# ---------- sites ----------
+def render_site(template: str, data: dict) -> str:
+    from . import site_templates
 
-def _tg_link(handle: str) -> str:
-    h = handle.strip().lstrip("@").split("/")[-1]
-    return f"https://t.me/{quote(h)}" if h else ""
-
-
-def _ig_link(handle: str) -> str:
-    h = handle.strip().lstrip("@").rstrip("/").split("/")[-1]
-    return f"https://instagram.com/{quote(h)}" if h else ""
-
-
-def _tel(phone: str) -> str:
-    digits = "".join(c for c in phone if c.isdigit() or c == "+")
-    return f"tel:{digits}" if digits else ""
-
-
-def _para(text: str) -> str:
-    return "".join(f"<p>{escape(p)}</p>" for p in text.split("\n") if p.strip())
-
-
-def render_site(template: str, d: dict) -> str:
-    spec = SITE_TEMPLATES[template]
-    dark, light, accent = THEMES.get(d.get("theme"), THEMES["ink"])
-    e = lambda k: escape(d.get(k) or "")  # noqa: E731
-
-    buttons = []
-    if d.get("phone"):
-        buttons.append(f'<a class="btn" href="{escape(_tel(d["phone"]))}">📞 Qo\'ng\'iroq</a>')
-    if d.get("telegram"):
-        buttons.append(f'<a class="btn ghost" href="{escape(_tg_link(d["telegram"]))}" target="_blank" '
-                       f'rel="noopener">✈️ Telegram</a>')
-
-    items = d.get("items") or []
-    def card(i: dict) -> str:
-        price = f'<span class="price">{escape(i["price"])}</span>' if i.get("price") else ""
-        desc = f'<p>{escape(i["desc"])}</p>' if i.get("desc") else ""
-        return f'<div class="item"><div class="row"><b>{escape(i["name"])}</b>{price}</div>{desc}</div>'
-
-    cards = "".join(card(i) for i in items)
-    grid_cls = "list" if template == "menu" else "grid"
-
-    contacts = []
-    if d.get("phone"):
-        contacts.append(f'<a href="{escape(_tel(d["phone"]))}">📞 {e("phone")}</a>')
-    if d.get("telegram"):
-        contacts.append(f'<a href="{escape(_tg_link(d["telegram"]))}" target="_blank" rel="noopener">✈️ {e("telegram")}</a>')
-    if d.get("instagram"):
-        contacts.append(f'<a href="{escape(_ig_link(d["instagram"]))}" target="_blank" rel="noopener">📷 {e("instagram")}</a>')
-    if d.get("address"):
-        maps = "https://www.google.com/maps/search/?api=1&query=" + quote(d["address"])
-        contacts.append(f'<a href="{escape(maps)}" target="_blank" rel="noopener">📍 {e("address")}</a>')
-    if d.get("hours"):
-        contacts.append(f"<span>🕘 {e('hours')}</span>")
-
-    sections = []
-    about_title = "O'zim haqimda" if template == "portfolio" else "Biz haqimizda"
-    if template == "menu" and cards:
-        sections.append(f'<section><h2>{spec["items_label"]}</h2><div class="{grid_cls}">{cards}</div></section>')
-    if d.get("about"):
-        sections.append(f"<section><h2>{about_title}</h2>{_para(d['about'])}</section>")
-    if template != "menu" and cards:
-        sections.append(f'<section><h2>{spec["items_label"]}</h2><div class="{grid_cls}">{cards}</div></section>')
-    if contacts:
-        sections.append(f'<section><h2>Bog\'lanish</h2><div class="contacts">{"".join(contacts)}</div></section>')
-
-    initial = escape((d.get("name") or "?")[:1].upper())
-    return f"""<!DOCTYPE html><html lang="uz"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{e("name")}</title><meta name="description" content="{e("tagline")}">
-<style>
-:root{{--dark:{dark};--light:{light};--accent:{accent}}}
-*{{box-sizing:border-box}}body{{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-background:var(--light);color:#1c1d21;line-height:1.55}}
-.hero{{background:var(--dark);color:#fff;padding:56px 22px 64px;text-align:center;border-radius:0 0 32px 32px}}
-.logo{{width:72px;height:72px;border-radius:24px;background:var(--accent);display:grid;place-items:center;
-font-size:32px;font-weight:800;margin:0 auto 18px}}
-h1{{margin:0 0 8px;font-size:clamp(28px,7vw,44px);letter-spacing:-.02em}}
-.tag{{margin:0 auto;max-width:560px;opacity:.8;font-size:17px}}
-.cta{{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:24px}}
-.btn{{background:var(--accent);color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600}}
-.btn.ghost{{background:rgba(255,255,255,.12)}}
-main{{max-width:760px;margin:0 auto;padding:8px 18px 72px}}
-section{{background:#fff;border-radius:24px;padding:22px;margin-top:18px;box-shadow:0 6px 24px rgba(0,0,0,.05)}}
-h2{{margin:0 0 12px;font-size:20px}}section p{{margin:6px 0;color:#4a4c55}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}}
-.list{{display:flex;flex-direction:column;gap:10px}}
-.item{{background:var(--light);border-radius:18px;padding:14px 16px}}
-.row{{display:flex;justify-content:space-between;gap:12px;align-items:baseline}}
-.price{{color:var(--accent);font-weight:700;white-space:nowrap}}.item p{{font-size:14px;margin:4px 0 0}}
-.contacts{{display:flex;flex-direction:column;gap:10px}}
-.contacts a,.contacts span{{color:#1c1d21;text-decoration:none;background:var(--light);padding:12px 14px;border-radius:16px}}
-footer{{text-align:center;color:#888;font-size:13px;padding:0 0 40px}}
-</style></head><body>
-<header class="hero"><div class="logo">{initial}</div><h1>{e("name")}</h1>
-{f'<p class="tag">{e("tagline")}</p>' if d.get("tagline") else ""}
-{f'<div class="cta">{"".join(buttons)}</div>' if buttons else ""}</header>
-<main>{"".join(sections)}</main>
-<footer>© {e("name")}</footer>
-</body></html>"""
+    return site_templates.render(template, data)
 
 
 # ---------- bots ----------

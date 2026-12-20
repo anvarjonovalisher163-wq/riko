@@ -1,12 +1,11 @@
-import { Bot, BriefcaseBusiness, Globe, LayoutTemplate, Pencil, Presentation, Trash2, UtensilsCrossed, Zap } from 'lucide-react'
+import { Bot, ChevronRight, Globe, Pencil, Presentation, Trash2, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, haptic, openLink } from '../api'
 import { Cell, Group, Icon, Screen } from '../components/ui'
 import { Skeleton, confirmSheet, toast } from '../components/feedback'
 import Mascot from '../components/Mascot'
+import TemplateCatalog, { Miniature } from '../components/TemplateCatalog'
 import TemplateForm from '../components/TemplateForm'
-
-const TPL_ICON = { card: [BriefcaseBusiness, 'blue'], menu: [UtensilsCrossed, 'yellow'], portfolio: [LayoutTemplate, 'violet'], business: [Bot, 'green'] }
 
 const KIND = { site: [Globe, 'blue', 'Sayt'], presentation: [Presentation, 'yellow', 'Taqdimot'], bot: [Bot, 'green', 'Bot'] }
 
@@ -50,6 +49,7 @@ export default function Projects({ onBack, refresh, openChat }) {
   const [botForm, setBotForm] = useState(false)
   const [specs, setSpecs] = useState(null)
   const [tpl, setTpl] = useState(null) // { kind, spec, project? }
+  const [catalog, setCatalog] = useState(false)
 
   const load = () => api('/api/projects').then(setItems).catch(() => setItems([]))
   useEffect(() => {
@@ -77,41 +77,59 @@ export default function Projects({ onBack, refresh, openChat }) {
     load()
   }
 
+  const back = () => {
+    if (tpl) setTpl(null)
+    else if (catalog) setCatalog(false)
+    else if (botForm) setBotForm(false)
+    else onBack()
+    window.scrollTo(0, 0)
+  }
+  const done = () => { setTpl(null); setCatalog(false); haptic('heavy'); load(); refresh(); window.scrollTo(0, 0) }
+  const preview = specs?.sites.slice(0, 3) || []
+
   return (
-    <Screen title="Loyihalarim" onBack={onBack}>
-      <p className="muted small">Riko yasagan saytlar, taqdimotlar va botlar. Tarif faol ekan, ular 24/7 ishlaydi.</p>
+    <Screen title={tpl ? (tpl.project ? 'Tahrirlash' : 'Shablon') : catalog ? 'Sayt katalogi' : 'Loyihalarim'} onBack={back}>
       {tpl && specs ? (
-        <TemplateForm key={tpl.project?.id || tpl.spec.key} kind={tpl.kind} spec={tpl.spec} themes={specs.themes}
-                      project={tpl.project} onCancel={() => setTpl(null)}
-                      onDone={() => { setTpl(null); haptic('heavy'); load(); refresh() }} />
+        <TemplateForm key={tpl.project?.id || tpl.spec.key} kind={tpl.kind} spec={tpl.spec}
+                      project={tpl.project} onCancel={back} onDone={done} />
+      ) : catalog && specs ? (
+        <TemplateCatalog specs={specs} onPick={(spec) => { setTpl({ kind: 'site', spec }); window.scrollTo(0, 0) }} />
       ) : botForm ? (
         <BotForm onCancel={() => setBotForm(false)}
                  onDone={() => { setBotForm(false); haptic('heavy'); load(); refresh() }} />
       ) : (
+        <>
+        <p className="muted small">Riko yasagan saytlar, taqdimotlar va botlar. Tarif faol ekan, ular 24/7 ishlaydi.</p>
         <div className="new-grid">
           <button className="new-card" onClick={() => openChat('Menga bir sahifali sayt yasab ber: ')}><Icon as={Globe} tone="blue" />Sayt</button>
           <button className="new-card" onClick={() => openChat('Shu mavzuda taqdimot tayyorla: ')}><Icon as={Presentation} tone="yellow" />Taqdimot</button>
           <button className="new-card" onClick={() => setBotForm(true)}><Icon as={Bot} tone="green" />Bot</button>
         </div>
-      )}
-      {!tpl && !botForm && specs && (
-        <>
-          <div className="section-head"><h3>Tayyor shablonlar</h3><span className="tpl-badge"><Zap size={13} /> AI'siz, darhol</span></div>
-          <div className="tpl-list">
-            {[...specs.sites.map((s) => ['site', s]), ...specs.bots.map((s) => ['bot', s])].map(([kind, s]) => {
-              const [icon, tone] = TPL_ICON[s.key] || [LayoutTemplate, 'blue']
-              return (
-                <button key={kind + s.key} className="tpl-card" onClick={() => { setTpl({ kind, spec: s }); window.scrollTo(0, 0) }}>
-                  <Icon as={icon} tone={tone} />
-                  <span className="tpl-text"><b>{s.title}</b><span className="muted small">{s.desc}</span></span>
-                  <span className="tpl-kind">{kind === 'bot' ? 'Bot' : 'Sayt'}</span>
-                </button>
-              )
-            })}
-          </div>
         </>
       )}
-      {items === null ? <Skeleton rows={3} /> : items.length === 0 ? (
+      {!tpl && !catalog && !botForm && specs && (
+        <>
+          <div className="section-head"><h3>Tayyor shablonlar</h3><span className="tpl-badge"><Zap size={13} /> AI'siz, darhol</span></div>
+          <button className="catalog-banner" onClick={() => { setCatalog(true); window.scrollTo(0, 0) }}>
+            <span className="cb-minis">
+              {preview.map((s) => <span key={s.key} className="cb-mini"><Miniature src={`/t/${s.key}`} height={700} /></span>)}
+            </span>
+            <span className="cb-text">
+              <b>{specs.sites.length} xil sayt</b>
+              <span>Do'kon, restoran, salon, klinika, o'quv markaz, to'y taklifnomasi va boshqalar</span>
+            </span>
+            <ChevronRight size={22} />
+          </button>
+          {specs.bots.map((s) => (
+            <button key={s.key} className="tpl-card" onClick={() => { setTpl({ kind: 'bot', spec: s }); window.scrollTo(0, 0) }}>
+              <Icon as={Bot} tone="green" />
+              <span className="tpl-text"><b>{s.title}</b><span className="muted small">{s.desc}</span></span>
+              <ChevronRight size={20} className="muted" />
+            </button>
+          ))}
+        </>
+      )}
+      {(tpl || catalog || botForm) ? null : items === null ? <Skeleton rows={3} /> : items.length === 0 ? (
         <div className="empty"><Mascot mood="notes" size={110} />Hali loyiha yo'q. Yuqoridan birini tanlang.</div>
       ) : (
         <Group>

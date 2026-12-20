@@ -9,7 +9,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..deps import current_user
 from ..models import Project, User, utcnow
-from ..services import sites, templates, userbots
+from ..services import sites, templates, uploads, userbots
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -38,6 +38,33 @@ def list_projects(user: User = Depends(current_user), db: Session = Depends(get_
 @router.get("/templates")
 def list_templates():
     return templates.specs()
+
+
+class PreviewBody(BaseModel):
+    data: dict[str, Any]
+
+
+@router.post("/templates/{key}/preview")
+def preview_template(key: str, body: PreviewBody, user: User = Depends(current_user)):
+    """Render the form as it stands (not saved), for the live preview."""
+    try:
+        data = templates.clean("site", key, body.data)
+    except templates.TemplateError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"html": templates.render_site(key, data)}
+
+
+class ImageUpload(BaseModel):
+    data: str = Field(max_length=8_000_000)  # base64 (optionally a data: URL)
+
+
+@router.post("/upload")
+def upload_image(body: ImageUpload, user: User = Depends(current_user)):
+    try:
+        url = uploads.save_image(body.data)
+    except uploads.UploadError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"url": url}
 
 
 class SiteFromTemplate(BaseModel):
