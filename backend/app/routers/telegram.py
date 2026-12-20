@@ -80,7 +80,11 @@ async def handle_group_mention(msg: dict) -> None:
     if not group_replies.allow(chat_id):
         return
     who = group_replies.sender_name(msg)
-    text = await group_replies.answer(msg.get("text") or msg.get("caption") or "", who)
+    replied = msg.get("reply_to_message") or {}
+    context = replied.get("text") or replied.get("caption") or ""
+    if ((replied.get("from") or {}).get("username") or "").lower() == get_settings().bot_username.lower().lstrip("@"):
+        context = f"(Bu sening, Rikoning, oldingi xabaring)\n{context}"
+    text = await group_replies.answer(msg.get("text") or msg.get("caption") or "", who, context)
     reply = {"reply_parameters": {"message_id": msg["message_id"], "allow_sending_without_reply": True}}
     try:
         await tg.send_rich(chat_id, text, **reply)

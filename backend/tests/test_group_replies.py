@@ -116,3 +116,25 @@ def test_replies_to_people_posting_as_channel_or_anonymous_admin(client, monkeyp
 
     channel_post = dict(as_channel, is_automatic_forward=True)
     assert not group_replies.from_person(channel_post)
+
+
+def test_ai_group_reply_gets_context_and_room_to_think(monkeypatch):
+    import asyncio
+
+    from app.llm import free
+    seen = {}
+
+    async def fake_complete(system, user_text, *, max_tokens=1500):
+        seen.update(user=user_text, max_tokens=max_tokens)
+        return "**CEFR** uchun har kuni 20 daqiqa o'qing."
+
+    monkeypatch.setattr(free, "enabled", lambda: True)
+    monkeypatch.setattr(free, "complete", fake_complete)
+    out = asyncio.run(group_replies.answer("teacher sifatida yordam berasanmi", "Ali", "Albatta yordam beraman"))
+    assert seen["max_tokens"] >= 2000 and "Albatta yordam beraman" in seen["user"]
+    assert out.startswith("CEFR uchun") and "**" not in out
+
+    async def empty(*a, **k):
+        return ""
+    monkeypatch.setattr(free, "complete", empty)
+    assert asyncio.run(group_replies.answer("Riko salom", "Ali"))   # falls back to a fixed reply

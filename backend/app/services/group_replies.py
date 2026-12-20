@@ -4,6 +4,7 @@ Riko answers only when addressed: its name ("Riko", "Rikoga"...), its @username,
 or a reply to one of its messages. Answers come from prompts/group_replies.json.
 """
 import json
+import logging
 import random
 import re
 import time
@@ -78,23 +79,39 @@ def allow(chat_id: int, now: float | None = None) -> bool:
 
 
 GROUP_SYSTEM = (
-    "Sen Riko — o'zbek tilidagi quvnoq AI yordamchisan. Seni Telegram guruhida yoki kanal izohida "
-    "nomingni aytib chaqirishdi. Qisqa javob ber: 1-3 gap, do'stona, foydali. Savol qaysi tilda "
-    "bo'lsa, o'sha tilda javob ber (odatda o'zbekcha). Siyosat, haqorat va shaxsiy ma'lumotlarga "
-    "aralashma. Uzun ishlar (sayt, rasm, eslatma) uchun foydalanuvchini shaxsiy chatga taklif qil."
+    "Sen Riko — o'zbek tilidagi quvnoq va aqlli AI yordamchisan. Seni Telegram guruhida yoki kanal "
+    "izohida nomingni aytib chaqirishdi. Savolga o'zing shu yerda aniq va foydali javob ber: maslahat, "
+    "tushuntirish, misol, mashq — hammasini guruhning o'zida qila olasan. Javob qisqa bo'lsin "
+    "(odatda 2-6 gap, kerak bo'lsa qisqa ro'yxat), Markdown belgilarisiz oddiy matn. Savol qaysi tilda "
+    "bo'lsa, o'sha tilda javob ber (odatda o'zbekcha). Agar odam o'zing yozgan oldingi xabaringga javob "
+    "qaytarayotgan bo'lsa, suhbatni davom ettir. Siyosat, haqorat va shaxsiy ma'lumotlarga aralashma. "
+    "Faqat sayt, bot, rasm, video yasash yoki eslatma qo'yish kabi ishlar uchun shaxsiy chatga taklif qil."
 )
 
+log = logging.getLogger("riko.group")
 
-async def answer(text: str, name: str) -> str:
+
+def prompt_for(text: str, name: str, context: str = "") -> str:
+    who = name or "Foydalanuvchi"
+    if context:
+        return f"Javob berilayotgan xabar:\n{context[:1500]}\n\n{who} yozdi: {text}"
+    return f"{who} yozdi: {text}"
+
+
+async def answer(text: str, name: str, context: str = "") -> str:
     """Reply text with [[mood]] emoji tokens: AI when free AI is configured, fixed replies otherwise or on error."""
     from ..llm import free   # local import: keeps this module light for tests
     rule_text, mood = pick_reply(text, name)
     if not (get_settings().group_ai_replies and free.enabled()):
         return rule_text
     try:
-        ai = await free.complete(GROUP_SYSTEM, f"{name or 'Foydalanuvchi'} yozdi: {text}", max_tokens=400)
-    except Exception:  # noqa: BLE001 - rate limits on free tiers are normal
+        # room for the model's hidden thinking too: a small cap left Gemini with an empty answer
+        ai = await free.complete(GROUP_SYSTEM, prompt_for(text, name, context), max_tokens=2500)
+    except Exception as e:  # noqa: BLE001 - rate limits on free tiers are normal
+        log.warning("group AI reply failed, using a fixed reply: %s", e)
         return rule_text
     if not ai:
+        log.warning("group AI reply was empty, using a fixed reply")
         return rule_text
-    return with_emoji(ai[:1500].replace("[[", "[").replace("]]", "]"), mood)
+    ai = ai.replace("**", "").replace("[[", "[").replace("]]", "]")
+    return with_emoji(ai[:2500], mood)
