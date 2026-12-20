@@ -1,8 +1,5 @@
 """Main bot webhook: /start, Stars payments, chatting with Riko in DMs, AI-free replies in groups."""
-import asyncio
 import logging
-import random
-import time
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 
@@ -13,6 +10,7 @@ from ..features import NOT_READY
 from ..llm import agent
 from ..models import Dialog
 from ..services import group_replies, tg
+from ..services.live_reply import LiveReply
 from .payments import handle_successful_payment, parse_payload
 
 log = logging.getLogger(__name__)
@@ -90,58 +88,12 @@ async def handle_group_mention(msg: dict) -> None:
         log.warning("group reply failed in %s: %s", chat_id, e)
 
 
-class LiveReply:
-    """Shows progress while Riko answers a DM: "typing…" until text arrives, then the
-    text itself as a live draft (Bot API sendMessageDraft), refreshed a few times a second.
-    The final answer is still sent with sendMessage."""
-
-    INTERVAL = 0.7
-    clock = staticmethod(time.monotonic)
-
-    def __init__(self, chat_id: int):
-        self.chat_id = chat_id
-        self.draft_id = random.randint(1, 2**31 - 1)
-        self.drafts = True
-        self.last = float("-inf")   # first words show at once
-        self.got_text = False
-        self._typing: asyncio.Task | None = None
-
-    def start(self) -> None:
-        self._typing = asyncio.create_task(self._keep_typing())
-
-    def stop(self) -> None:
-        if self._typing:
-            self._typing.cancel()
-
-    async def _keep_typing(self) -> None:
-        try:
-            while not self.got_text:
-                try:
-                    await tg.call("sendChatAction", chat_id=self.chat_id, action="typing")
-                except tg.TelegramError:
-                    return
-                await asyncio.sleep(4)   # Telegram shows "typing" for ~5 s
-        except asyncio.CancelledError:
-            pass
-
-    async def update(self, text: str) -> None:
-        self.got_text = True
-        now = self.clock()
-        if not self.drafts or now - self.last < self.INTERVAL or not text.strip():
-            return
-        self.last = now
-        try:
-            await tg.call("sendMessageDraft", chat_id=self.chat_id, draft_id=self.draft_id, text=text[-4000:])
-        except tg.TelegramError as e:
-            self.drafts = False   # not supported here: fall back to the final message only
-            log.info("live drafts off for %s: %s", self.chat_id, e)
-
-
 async def handle_text(msg: dict) -> None:
     tg_user = msg.get("from") or {}
     chat_id = msg["chat"]["id"]
     text = msg["text"]
     db = SessionLocal()
+    live = None
     try:
         user = get_or_create_user(db, tg_user)
         if text.startswith("/start") or text.startswith("/app"):
@@ -160,15 +112,15 @@ async def handle_text(msg: dict) -> None:
             dialog = Dialog(user_id=user.id, source="telegram", title="Telegram")
             db.add(dialog)
             db.commit()
-        live = LiveReply(chat_id)
-        live.start()
+        live = LiveReply(chat_id, reply_to=msg.get("message_id"))
+        await live.start()
         try:
-            answer, attachments = await agent.run_turn_collect(db, user, dialog, text, on_text=live.update)
-        finally:
-            live.stop()
+            answer, attachments = await agent.run_turn_collect(db, user, dialog, text, on_event=live.on_event)
+        except Exception:
+            await live.finish(NOT_READY)
+            raise
         answer = answer or NOT_READY
-        if answer:
-            await tg.send_message(chat_id, answer)
+        await live.finish(answer)
         for att in attachments:
             try:
                 if att["kind"] == "image":
@@ -179,6 +131,7 @@ async def handle_text(msg: dict) -> None:
                 log.warning("sending attachment failed: %s", e)
     except Exception:  # noqa: BLE001
         log.exception("DM handling failed")
-        await tg.send_message(chat_id, NOT_READY)
+        if live is None:
+            await tg.send_message(chat_id, NOT_READY)
     finally:
         db.close()

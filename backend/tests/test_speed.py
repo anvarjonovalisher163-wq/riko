@@ -62,13 +62,10 @@ def test_free_chat_streams_text_and_runs_tools(db, monkeypatch):
     ])
     u, d = setup(monkeypatch, db, client)
     seen = []
-
-    async def on_text(t):
-        seen.append(t)
-
-    text, _ = asyncio.run(agent.run_turn_collect(db, u, d, "eslatmalarim?", on_text=on_text))
+    text, _ = asyncio.run(agent.run_turn_collect(db, u, d, "eslatmalarim?", on_event=seen.append))
     assert text == "Sizda eslatma yo'q."
-    assert seen == ["Sizda ", "Sizda eslatma ", "Sizda eslatma yo'q."]   # streamed piece by piece
+    assert [e["delta"] for e in seen if e["type"] == "text"] == ["Sizda ", "eslatma ", "yo'q."]   # streamed
+    assert any(e["type"] == "tool" and e["status"] == "start" for e in seen)
     assert all(c["stream"] and c["reasoning_effort"] == "low" for c in client.calls)
     tool_msg = client.calls[1]["messages"][-1]
     assert tool_msg["role"] == "tool" and tool_msg["tool_call_id"] == "c1"
@@ -89,27 +86,35 @@ def test_history_trimmed_to_window():
     assert agent._trim(msgs[:5], 30) == msgs[:5]
 
 
-def test_live_reply_throttles_and_falls_back(monkeypatch):
-    from app.routers import telegram
-    from app.services import tg
+def test_live_reply_animates_then_becomes_answer(monkeypatch):
+    from app.services import live_reply, tg
 
     calls = []
 
     async def fake_call(method, **p):
-        calls.append((method, p.get("text")))
-        if method == "sendMessageDraft" and len(calls) > 1:
-            raise tg.TelegramError("method not found")
+        calls.append((method, p))
+        return {"message_id": 77} if method == "sendMessage" else True
 
     monkeypatch.setattr(tg, "call", fake_call)
-    clock = iter([0.0, 0.1, 1.0, 2.0, 3.0])
-    live = telegram.LiveReply(5)
-    live.clock = lambda: next(clock)
+    monkeypatch.setattr(live_reply.LiveReply, "FRAME", 0.01)
 
     async def run():
-        for t in ["A", "AB", "ABC", "ABCD", "ABCDE"]:
-            await live.update(t)
+        live = live_reply.LiveReply(5, reply_to=9)
+        await live.start()
+        await asyncio.sleep(0.05)                          # a few dot frames
+        live.on_event({"type": "tool", "status": "start", "label": "Eslatma qo'yilmoqda"})
+        await asyncio.sleep(0.03)
+        live.on_event({"type": "text", "delta": "Tayyor <b>"})
+        await asyncio.sleep(0.03)
+        await live.finish("Tayyor <b>!")
 
     asyncio.run(run())
-    drafts = [c for c in calls if c[0] == "sendMessageDraft"]
-    assert drafts[0][1] == "A" and drafts[1][1] == "ABC"   # "AB" skipped by throttle
-    assert len(drafts) == 2 and live.drafts is False          # turned off after the error
+    first = calls[0][1]
+    assert calls[0][0] == "sendMessage" and first["reply_parameters"]["message_id"] == 9
+    assert "Yozyapman" in first["text"]
+    edits = [p["text"] for m, p in calls if m == "editMessageText"]
+    assert any(e.startswith("💻 Yozyapman.") or "Yozyapman." in e for e in edits)   # dots move
+    assert any("Ishlayapman: Eslatma qo'yilmoqda" in e for e in edits)
+    assert any(e.endswith("▍") and "Tayyor &lt;b&gt;" in e for e in edits)          # streamed text, escaped
+    assert edits[-1] == "Tayyor &lt;b&gt;!"                                         # final answer, same message
+    assert all(p.get("message_id") == 77 for m, p in calls if m == "editMessageText")

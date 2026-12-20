@@ -538,14 +538,14 @@ async def _run_openai(db: Session, dialog: Dialog, model: ChatModel, ctx: ToolCo
 
 
 async def run_turn_collect(db: Session, user: User, dialog: Dialog, text: str,
-                           on_text=None) -> tuple[str, list[dict]]:
-    """Collect a turn for Telegram DMs; on_text(text_so_far) is awaited as text streams in."""
+                           on_event=None) -> tuple[str, list[dict]]:
+    """Collect a turn for Telegram DMs; on_event(ev) sees every event as it happens."""
     parts, attachments, errors = [], [], []
     async for ev in run_turn(db, user, dialog, text):
+        if on_event:
+            on_event(ev)
         if ev["type"] == "text":
             parts.append(ev["delta"])
-            if on_text:
-                await on_text("".join(parts))
         elif ev["type"] == "attachment":
             attachments.append(ev)
         elif ev["type"] == "error":

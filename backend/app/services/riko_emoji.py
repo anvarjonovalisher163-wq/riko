@@ -11,7 +11,7 @@ Telegram Premium (Bot API 9.4); everyone else sees the fallback emoji.
 import json
 import re
 from functools import lru_cache
-from html import escape
+from html import escape as _escape
 
 from ..config import REPO_ROOT
 
@@ -45,7 +45,12 @@ def tag(mood: str) -> str:
 
 def rich(text: str) -> str:
     """Plain text with [[mood]] tokens -> Telegram HTML."""
-    return TOKEN.sub(lambda m: tag(m.group(1)), escape(text, quote=False))
+    return TOKEN.sub(lambda m: tag(m.group(1)), _escape(text, quote=False))
+
+
+def escape(text: str) -> str:
+    """Plain text for an HTML message, no emoji tokens."""
+    return _escape(text, quote=False)
 
 
 def plain(html_text: str) -> str:
