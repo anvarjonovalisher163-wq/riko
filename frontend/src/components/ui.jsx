@@ -1,5 +1,5 @@
 // Building blocks shared by the screens (iOS-style grouped lists, glass chrome).
-import { ChevronLeft, ChevronRight, Search, Settings2, Sparkles, WandSparkles } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Compass, House, UserRound, WandSparkles } from 'lucide-react'
 
 // Tinted icon tiles: the icon takes the tone colour on a soft wash of it.
 export const TONES = {
@@ -10,13 +10,13 @@ export const TONES = {
 export function Icon({ as: Comp, tone = 'blue', size = 20 }) {
   const c = TONES[tone] || tone
   return (
-    <span className="ico" style={{ color: c, background: `color-mix(in srgb, ${c} 14%, transparent)` }}>
+    <span className="ico" style={{ color: `color-mix(in srgb, ${c} 70%, var(--text))`, background: `color-mix(in srgb, ${c} 9%, var(--card-2))` }}>
       <Comp size={size} strokeWidth={2.1} />
     </span>
   )
 }
 
-export function Group({ title, subtitle, action, children }) {
+export function Group({ title, subtitle, action, bare = false, children }) {
   return (
     <section className="group">
       {(title || action) && (
@@ -28,7 +28,7 @@ export function Group({ title, subtitle, action, children }) {
           {action}
         </div>
       )}
-      <div className="cell-list">{children}</div>
+      {bare ? children : <div className="cell-list">{children}</div>}
     </section>
   )
 }
@@ -53,7 +53,7 @@ export function Cell({ icon, title, subtitle, badge, value, onClick, right, chev
 export function BackButton({ onClick, dark }) {
   return (
     <button className={`round-btn ${dark ? 'on-dark' : ''}`} onClick={onClick} aria-label="Orqaga">
-      <ChevronLeft size={24} strokeWidth={2.4} />
+      <ChevronLeft size={22} strokeWidth={2} />
     </button>
   )
 }
@@ -82,9 +82,9 @@ export function Sheet({ onClose, title, children }) {
   )
 }
 
-export const TAB_ICONS = { agent: Sparkles, explore: Search, imagine: WandSparkles, settings: Settings2 }
+export const TAB_ICONS = { agent: House, explore: Compass, imagine: WandSparkles, settings: UserRound }
 
 export function TabIcon({ name, active }) {
   const I = TAB_ICONS[name]
-  return <I size={23} strokeWidth={active ? 2.5 : 2} />
+  return <I size={21} strokeWidth={active ? 2.3 : 1.9} />
 }

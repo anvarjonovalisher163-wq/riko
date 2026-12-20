@@ -2,11 +2,13 @@
 
 Riko mini ilovasi uchun yagona qoidalar. Yangi ekran yoki komponent qo'shishdan oldin shu faylni o'qing.
 
-## Uslub
-- iOS uslubidagi guruhlangan ro'yxatlar, yumaloq kartalar, yumshoq soyalar.
-- Agent ekranida ko'k gradient "hero" va maskot; Pro sahifalarida binafsha.
-- Riko'ning o'z personaji: 32 ta stiker, `public/riko/<holat>.webp` (512×512, shaffof). `<Mascot mood="idea" />` bilan chiqariladi.
-  Boshqa brendlarning logotipi yoki personaji ishlatilmaydi.
+## Uslub ("soft ink")
+- Tinch, qog'ozsimon kulrang-oq fon; yumshoq ko'tarilgan kartalar (ichki oq chiziq + yumshoq soya, `--raise`).
+- Asosiy harakatlar qora "siyoh" tugmalarda (`--ink`), Riko'ning qora-oq personajiga mos. Qorong'i rejimda siyoh tugmalar oq bo'ladi.
+- Bitta jimjit urg'u rangi: `--accent` (fokus, havolalar). Ko'k gradient va binafsha ishlatilmaydi.
+- Pastki menyu: shisha kapsula ichida dumaloq tugmalar, faol bo'lim qora kapsula + nom; yonida alohida Riko tugmasi (yangi suhbat).
+- Bosh sahifa: salomlashuv sarlavhasi, katta "hero" karta (Riko + savol + tezkor chiplar + yozish maydoni), ko'nikmalar 2 ustunli stikerli kartalar.
+- Chat: Riko avatari bilan xabarlar, foydalanuvchi pufakchalari `--user-bubble`, pastda kapsula ichida yozish maydoni va qora yuborish tugmasi.
 
 ## Qaysi ekranda qaysi holat
 | Joy | Holat |
@@ -30,8 +32,9 @@ Yangi holat kerak bo'lsa, avval mavjud 32 tadan mosini qidiring.
 | `--card`, `--card-2` | kartalar, bosilgan holat |
 | `--text`, `--hint` | asosiy va ikkinchi darajali matn |
 | `--line`, `--fill` | ajratgich, segment/chip foni |
-| `--blue` | asosiy harakat (tugma, faol tab) |
-| `--violet` | Pro va to'lov |
+| `--ink`, `--on-ink` | asosiy harakat (tugma, faol tab) va uning matni |
+| `--accent` | fokus, havolalar |
+| `--user-bubble` | foydalanuvchi xabari |
 | `--green`, `--red` | muvaffaqiyat, xavfli harakat |
 | `--glass`, `--glass-line` | shisha (tab bar, sarlavha, toast) |
 

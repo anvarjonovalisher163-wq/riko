@@ -4,7 +4,7 @@ import { TabIcon } from './components/ui'
 import { ConfirmHost, Toaster } from './components/feedback'
 import { currentTheme, onThemeChange } from './theme'
 import ModelSheet from './components/ModelSheet'
-import Mascot from './components/Mascot'
+import Mascot, { mascotSrc } from './components/Mascot'
 import Agent from './pages/Agent'
 import Explore from './pages/Explore'
 import Imagine from './pages/Imagine'
@@ -18,10 +18,10 @@ import Earn from './pages/Earn'
 import Dialogs from './pages/Dialogs'
 
 const TABS = [
-  { key: 'agent', label: 'Agent' },
-  { key: 'explore', label: 'Imkoniyatlar' },
+  { key: 'agent', label: 'Asosiy' },
+  { key: 'explore', label: 'Kashf' },
   { key: 'imagine', label: 'Studiya' },
-  { key: 'settings', label: 'Sozlamalar' },
+  { key: 'settings', label: 'Profil' },
 ]
 
 export default function App() {
@@ -53,9 +53,8 @@ export default function App() {
   // header colour follows the screen (blue hero on the Agent tab)
   useEffect(() => {
     try {
-      const bg = theme === 'dark' ? '#0b0c10' : '#f2f3f7'
-      const hero = theme === 'dark' ? '#2a46b8' : '#4a74ff'
-      const color = !top && tab === 'agent' ? hero : top?.name === 'paywall' ? '#6f34f0' : bg
+      const bg = theme === 'dark' ? '#0e0f11' : '#eceef1'
+      const color = top?.name === 'paywall' ? '#17181c' : bg
       tg?.setHeaderColor?.(color)
       tg?.setBackgroundColor?.(bg)
       tg?.setBottomBarColor?.(bg)
@@ -104,14 +103,20 @@ export default function App() {
           {tab === 'imagine' && <Imagine {...nav} />}
           {tab === 'settings' && <Settings {...nav} />}
         </div>
-        <nav className="tabbar glass" aria-label="Bo'limlar">
-          {TABS.map((t) => (
-            <button key={t.key} className={tab === t.key ? 'active' : ''} aria-current={tab === t.key ? 'page' : undefined}
-                    onClick={() => { if (tab !== t.key) haptic('light'); setTab(t.key); window.scrollTo(0, 0) }}>
-              <TabIcon name={t.key} active={tab === t.key} />
-              <span>{t.label}</span>
-            </button>
-          ))}
+        <nav className="dock" aria-label="Bo'limlar">
+          <div className="dock-pills glass">
+            {TABS.map((t) => (
+              <button key={t.key} className={tab === t.key ? 'active' : ''} aria-current={tab === t.key ? 'page' : undefined}
+                      aria-label={t.label}
+                      onClick={() => { if (tab !== t.key) haptic('light'); setTab(t.key); window.scrollTo(0, 0) }}>
+                <TabIcon name={t.key} active={tab === t.key} />
+                {tab === t.key && <span>{t.label}</span>}
+              </button>
+            ))}
+          </div>
+          <button className="dock-orb" onClick={() => { haptic('medium'); nav.openChat('') }} aria-label="Riko bilan suhbat">
+            <img src={mascotSrc('hello')} alt="" />
+          </button>
         </nav>
       </div>
       {overlay}

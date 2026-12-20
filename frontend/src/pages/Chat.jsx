@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, Coins, Globe, Image as ImageIcon, AlarmClock, Languages, Lightbulb, Loader2, ChevronRight } from 'lucide-react'
+import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, Coins, Globe, X, Image as ImageIcon, AlarmClock, Languages, Lightbulb, Loader2, ChevronRight } from 'lucide-react'
 import { api, haptic, openLink, streamChat } from '../api'
 import RichText from '../components/RichText'
-import Mascot from '../components/Mascot'
-import { BackButton } from '../components/ui'
+import Mascot, { mascotSrc } from '../components/Mascot'
 import { toast } from '../components/feedback'
 
 const SUGGESTIONS = [
@@ -103,21 +102,22 @@ export default function Chat({ me, dialogId: initialId, draft, onBack, refresh, 
 
   return (
     <div className="chat enter">
-      <header className="chat-head glass">
-        <BackButton onClick={onBack} />
-        <div className="grow center">
-          <b className="ellipsis">{title}</b>
+      <header className="chat-head">
+        <span className="chat-avatar"><img src={mascotSrc(busy ? 'thinking' : 'hello')} alt="" /></span>
+        <div className="chat-title">
           <button className="model-link" onClick={openModels}>
             {me.models.find((m) => m.key === me.model_key)?.label} <ChevronDown size={13} /> · <Coins size={12} className="coin" /> {me.credits}
           </button>
+          <b className="ellipsis">{messages.length ? title : 'Riko'}</b>
         </div>
-        <span className="round-btn ghost" />
+        <button className="round-btn" onClick={onBack} aria-label="Yopish"><X size={20} /></button>
       </header>
       <div className="messages" ref={list}
            onScroll={(e) => { const el = e.currentTarget; setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 80) }}>
         {messages.length === 0 && (
           <div className="chat-empty">
-            <Mascot mood="idea" size={120} className="float" />
+            <Mascot mood="idea" size={140} className="float" />
+            <h2>Qanday yordam beray?</h2>
             <p className="muted center">Vazifangizni yozing yoki tanlang:</p>
             <div className="chips">
               {SUGGESTIONS.map((s) => (
@@ -126,30 +126,34 @@ export default function Chat({ me, dialogId: initialId, draft, onBack, refresh, 
             </div>
           </div>
         )}
+        {messages.length > 0 && <span className="day-stamp">Bugun · {new Date().toTimeString().slice(0, 5)}</span>}
         {messages.map((m) => (
-          <div key={m.id} className={`bubble ${m.role}`}>
-            {m.text ? <RichText text={m.text} /> : m.live && !status ? <span className="typing" aria-label="Yozmoqda"><i /><i /><i /></span> : null}
-            {m.attachments?.map((a, i) => <Attachment key={i} a={a} />)}
+          <div key={m.id} className={`msg ${m.role}`}>
+            {m.role === 'assistant' && <span className="msg-avatar"><img src={mascotSrc('hello')} alt="" /></span>}
+            <div className={`bubble ${m.role}`}>
+              {m.text ? <RichText text={m.text} />
+                : m.live && status ? (
+                  <span className="status-pill">
+                    {status.error ? <AlertCircle size={14} /> : <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />}
+                    {status.label}{status.error ? '' : '…'}
+                  </span>
+                ) : m.live ? <span className="typing" aria-label="Yozmoqda"><i /><i /><i /></span> : null}
+              {m.attachments?.map((a, i) => <Attachment key={i} a={a} />)}
+            </div>
           </div>
         ))}
-        {status && (
-          <div className="status-pill">
-            {status.error ? <AlertCircle size={14} /> : <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />}
-            {status.label}{status.error ? '' : '…'}
-          </div>
-        )}
         {!atBottom && (
-          <button className="to-bottom glass" onClick={() => { setAtBottom(true); scrollDown() }} aria-label="Pastga">
+          <button className="to-bottom" onClick={() => { setAtBottom(true); scrollDown() }} aria-label="Pastga">
             <ArrowDown size={18} />
           </button>
         )}
       </div>
-      <form className="composer glass" onSubmit={(e) => { e.preventDefault(); send() }}>
+      <form className="composer" onSubmit={(e) => { e.preventDefault(); send() }}>
         <textarea ref={input} rows={1} placeholder="Xabar…" value={text} onChange={(e) => setText(e.target.value)}
                   aria-label="Xabar"
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); send() } }} />
-        <button className="btn primary round" disabled={busy || !text.trim()} aria-label="Yuborish">
-          <ArrowUp size={21} strokeWidth={2.6} />
+        <button className="send" disabled={busy || !text.trim()} aria-label="Yuborish">
+          <ArrowUp size={20} strokeWidth={2.4} />
         </button>
       </form>
     </div>
