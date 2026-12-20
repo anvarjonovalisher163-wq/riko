@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     free_ai_api_key: str = ""
     free_ai_model: str = ""           # empty = provider default (see llm/free.py)
     free_ai_base_url: str = ""
+    free_ai_reasoning: str = "low"     # less thinking = faster replies; "" = provider default
+    chat_history_window: int = 30      # messages of history sent with each turn
     # answer mentions in groups with the free AI (falls back to fixed replies)
     group_ai_replies: bool = True
 

@@ -459,33 +459,73 @@ async def _run_anthropic(db: Session, dialog: Dialog, model: ChatModel, ctx: Too
     yield {"type": "error", "message": "Vazifa juda ko'p qadam talab qildi, uni bo'lib bering."}
 
 
+def _trim(messages: list[dict], keep: int) -> list[dict]:
+    """System prompt + the last `keep` messages, starting at a user message (shorter prompt = faster answer)."""
+    head, rest = messages[:1], messages[1:]
+    if len(rest) <= keep:
+        return messages
+    rest = rest[-keep:]
+    while rest and rest[0]["role"] != "user":
+        rest = rest[1:]
+    return head + rest
+
+
 async def _run_openai(db: Session, dialog: Dialog, model: ChatModel, ctx: ToolContext) -> AsyncIterator[dict]:
-    client = free.client() if model.provider == "free" else openai.AsyncOpenAI(api_key=get_settings().openai_api_key)
+    if model.provider == "free":
+        client, extra = free.client(), free.speed_params()
+    else:
+        client, extra = openai.AsyncOpenAI(api_key=get_settings().openai_api_key), {}
     tools = openai_tools()
+    keep = get_settings().chat_history_window
     scratch: list[dict] = []   # this turn's tool-call messages
     for _ in range(MAX_STEPS):
-        messages = openai_history(_history(db, dialog), load_prompt("system.txt")) + scratch
-        resp = await client.chat.completions.create(model=model.model_id, messages=messages, tools=tools)
-        msg = resp.choices[0].message
-        if not msg.tool_calls:
-            text = msg.content or ""
-            if text:
-                yield {"type": "text", "delta": text}
+        messages = _trim(openai_history(_history(db, dialog), load_prompt("system.txt")), keep) + scratch
+        try:
+            stream = await client.chat.completions.create(model=model.model_id, messages=messages, tools=tools,
+                                                          stream=True, **extra)
+        except openai.BadRequestError:
+            if not extra:
+                raise
+            extra = {}   # provider rejected a speed option: retry plain
+            stream = await client.chat.completions.create(model=model.model_id, messages=messages, tools=tools,
+                                                          stream=True)
+        text_parts: list[str] = []
+        calls: dict[int, dict] = {}
+        async for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                text_parts.append(delta.content)
+                yield {"type": "text", "delta": delta.content}
+            for tc in delta.tool_calls or []:
+                c = calls.setdefault(tc.index if tc.index is not None else len(calls),
+                                     {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
+                if tc.id:
+                    c["id"] = tc.id
+                if tc.function and tc.function.name:
+                    c["function"]["name"] += tc.function.name
+                if tc.function and tc.function.arguments:
+                    c["function"]["arguments"] += tc.function.arguments
+        text = "".join(text_parts)
+        if not calls:
             _save(db, dialog, "assistant", {"role": "assistant", "content": text}, "openai",
                   text=text, visible=True, attachments=ctx.attachments)
             return
-        call_msg = {"role": "assistant", "content": msg.content or "",
-                    "tool_calls": [tc.model_dump(mode="json") for tc in msg.tool_calls]}
+        tool_calls = [calls[i] for i in sorted(calls)]
+        for i, c in enumerate(tool_calls):
+            c["id"] = c["id"] or f"call_{len(scratch)}_{i}"
+        call_msg = {"role": "assistant", "content": text, "tool_calls": tool_calls}
         scratch.append(call_msg)
         _save(db, dialog, "assistant", call_msg, "openai")
-        for tc in msg.tool_calls:
+        for tc in tool_calls:
             try:
-                raw = json.loads(tc.function.arguments or "{}")
+                raw = json.loads(tc["function"]["arguments"] or "{}")
             except json.JSONDecodeError:
                 raw = None
             before = len(ctx.attachments)
-            result = {"role": "tool", "tool_call_id": tc.id, "content": "invalid JSON"}
-            async for ev in _execute(ctx, tc.function.name, raw):
+            result = {"role": "tool", "tool_call_id": tc["id"], "content": "invalid JSON"}
+            async for ev in _execute(ctx, tc["function"]["name"], raw):
                 if ev["type"] == "_result":
                     result["content"] = ev["content"]
                 else:
@@ -497,12 +537,15 @@ async def _run_openai(db: Session, dialog: Dialog, model: ChatModel, ctx: ToolCo
     yield {"type": "error", "message": "Vazifa juda ko'p qadam talab qildi, uni bo'lib bering."}
 
 
-async def run_turn_collect(db: Session, user: User, dialog: Dialog, text: str) -> tuple[str, list[dict]]:
-    """Non-streaming wrapper (Telegram DMs)."""
+async def run_turn_collect(db: Session, user: User, dialog: Dialog, text: str,
+                           on_text=None) -> tuple[str, list[dict]]:
+    """Collect a turn for Telegram DMs; on_text(text_so_far) is awaited as text streams in."""
     parts, attachments, errors = [], [], []
     async for ev in run_turn(db, user, dialog, text):
         if ev["type"] == "text":
             parts.append(ev["delta"])
+            if on_text:
+                await on_text("".join(parts))
         elif ev["type"] == "attachment":
             attachments.append(ev)
         elif ev["type"] == "error":
