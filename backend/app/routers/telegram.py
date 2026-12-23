@@ -9,7 +9,7 @@ from ..deps import get_or_create_user
 from ..features import NOT_READY
 from ..llm import agent
 from ..models import Dialog
-from ..services import group_replies, tg
+from ..services import giveaways, group_replies, tg
 from ..services.live_reply import LiveReply
 from .payments import handle_successful_payment, parse_payload
 
@@ -53,9 +53,7 @@ async def webhook(secret: str, request: Request, background: BackgroundTasks,
     chat_type = (msg.get("chat") or {}).get("type")
     if msg and chat_type in ("group", "supergroup"):
         # groups and channel comment threads: answer only when Riko is addressed
-        if (msg.get("text") or msg.get("caption")) and group_replies.from_person(msg) \
-                and group_replies.is_addressed(msg, s.bot_username):
-            background.add_task(handle_group_mention, msg)
+        background.add_task(handle_group_message, msg)
         return {"ok": True}
     if not msg or chat_type != "private":
         return {"ok": True}
@@ -73,6 +71,21 @@ async def webhook(secret: str, request: Request, background: BackgroundTasks,
     if msg.get("text"):
         background.add_task(handle_text, msg)
     return {"ok": True}
+
+
+async def handle_group_message(msg: dict) -> None:
+    """Every discussion-group message: keep comments for giveaways, run their commands, answer mentions."""
+    db = SessionLocal()
+    try:
+        if await giveaways.handle(db, msg):
+            return
+    except Exception:  # noqa: BLE001 - a giveaway bug must not stop Riko answering
+        log.exception("giveaway handling failed")
+    finally:
+        db.close()
+    if (msg.get("text") or msg.get("caption")) and group_replies.from_person(msg) \
+            and group_replies.is_addressed(msg, get_settings().bot_username):
+        await handle_group_mention(msg)
 
 
 async def handle_group_mention(msg: dict) -> None:

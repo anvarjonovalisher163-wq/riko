@@ -1,0 +1,338 @@
+"""Giveaways in a channel's comment thread.
+
+Riko is an admin of the discussion group, so Telegram sends it every comment. It keeps
+them per channel post (14 days, 60 for giveaways), so a draw can start from the very
+first comment even if the admin types /konkurs late. A post whose text has #konkurs is
+a giveaway from the moment it lands in the group.
+
+Rules: one comment per person. Anyone who comments twice or more is out. Admins, bots
+and comments sent as a channel do not take part. The winner must be subscribed to the
+channel (Riko has to be an admin there too, with no rights needed).
+
+Admin commands, written in the post's comments:
+  /konkurs      mark this post a giveaway (comments are counted from the first one)
+  /golib [n]    draw n winners at random (default 1), skipping anyone not subscribed
+  /raqam N      show participant №N (a number from any outside random tool)
+  /stop         stop counting new comments
+  /royxat       send the numbered list of participants
+"""
+import logging
+import secrets
+from dataclasses import dataclass, field
+from datetime import timedelta
+from html import escape
+
+from sqlalchemy.orm import Session
+
+from ..config import get_settings
+from ..models import GroupComment, GroupThread, utcnow
+from . import tg
+
+log = logging.getLogger(__name__)
+
+TAG = "#konkurs"
+COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat"}
+KEEP = timedelta(days=14)
+KEEP_GIVEAWAY = timedelta(days=60)
+MAX_WINNERS = 10
+ADMIN_STATUSES = {"creator", "administrator"}
+NEED_ADMIN = ("Kanalga obunani tekshira olmadim: Riko kanalda ham admin bo'lishi kerak "
+              "(hech qanday huquq shart emas). Kanal sozlamalari → Administratorlar → Riko'ni qo'shing.")
+
+
+class NeedChannelAdmin(Exception):
+    pass
+
+
+# ---------- recording ----------
+
+def _text(msg: dict) -> str:
+    return msg.get("text") or msg.get("caption") or ""
+
+
+def find_root(db: Session, msg: dict) -> GroupThread | None:
+    """The channel post thread this message belongs to, if any."""
+    chat_id = msg["chat"]["id"]
+    tid = msg.get("message_thread_id")
+    if tid:
+        t = db.query(GroupThread).filter_by(chat_id=chat_id, root_id=tid).first()
+        if t:
+            return t
+    reply = msg.get("reply_to_message") or {}
+    if reply.get("is_automatic_forward"):
+        t = db.query(GroupThread).filter_by(chat_id=chat_id, root_id=reply["message_id"]).first()
+        if not t:  # the post came before Riko kept threads: start from what we see now
+            t = GroupThread(chat_id=chat_id, root_id=reply["message_id"],
+                            channel_id=(reply.get("sender_chat") or {}).get("id", 0),
+                            giveaway=TAG in _text(reply).lower())
+            db.add(t)
+            db.commit()
+        return t
+    if reply:
+        c = db.query(GroupComment).filter_by(chat_id=chat_id, message_id=reply["message_id"]).first()
+        if c:
+            return db.query(GroupThread).filter_by(chat_id=chat_id, root_id=c.root_id).first()
+    return None
+
+
+def record(db: Session, msg: dict) -> GroupThread | None:
+    """Store a discussion-group message: a new channel post opens a thread, a comment joins one."""
+    chat_id = msg["chat"]["id"]
+    if msg.get("is_automatic_forward"):
+        if not db.query(GroupThread).filter_by(chat_id=chat_id, root_id=msg["message_id"]).first():
+            db.add(GroupThread(chat_id=chat_id, root_id=msg["message_id"],
+                               channel_id=(msg.get("sender_chat") or {}).get("id", 0),
+                               giveaway=TAG in _text(msg).lower()))
+            db.commit()
+        return None
+    thread = find_root(db, msg)
+    if not thread or _text(msg).startswith("/"):
+        return thread
+    if thread.closed_at:
+        return thread
+    sender_chat = msg.get("sender_chat")
+    user = msg.get("from") or {}
+    if sender_chat:
+        if sender_chat.get("id") in (chat_id, thread.channel_id):   # the channel itself or an anonymous admin
+            return thread
+        sid, person = sender_chat["id"], False
+        name, uname = sender_chat.get("title") or "", sender_chat.get("username") or ""
+    else:
+        if user.get("is_bot") or not user.get("id"):
+            return thread
+        sid, person = user["id"], True
+        name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x)
+        uname = user.get("username") or ""
+    db.add(GroupComment(chat_id=chat_id, root_id=thread.root_id, message_id=msg["message_id"], sender_id=sid,
+                        is_person=person, name=name[:128], username=uname[:64], text=_text(msg)[:300]))
+    db.commit()
+    return thread
+
+
+def purge(db: Session) -> int:
+    """Drop old threads and their comments: 14 days, or 60 for giveaways."""
+    now = utcnow()
+    gone = 0
+    for t in db.query(GroupThread).all():
+        if t.created_at < now - (KEEP_GIVEAWAY if t.giveaway else KEEP):
+            gone += db.query(GroupComment).filter_by(chat_id=t.chat_id, root_id=t.root_id).delete()
+            db.delete(t)
+    db.commit()
+    return gone
+
+
+# ---------- the draw ----------
+
+@dataclass
+class Tally:
+    eligible: list[GroupComment] = field(default_factory=list)
+    people: int = 0
+    doubled: int = 0        # wrote twice or more: out
+    channels: int = 0       # wrote as a channel: out
+    admins: int = 0
+
+
+def tally(db: Session, thread: GroupThread, admin_ids: set[int]) -> Tally:
+    q = db.query(GroupComment).filter_by(chat_id=thread.chat_id, root_id=thread.root_id)
+    if thread.closed_at:
+        q = q.filter(GroupComment.created_at <= thread.closed_at)
+    by_sender: dict[int, list[GroupComment]] = {}
+    for c in q.order_by(GroupComment.message_id).all():
+        by_sender.setdefault(c.sender_id, []).append(c)
+    out = Tally(people=len(by_sender))
+    for sid, rows in by_sender.items():
+        if sid in admin_ids:
+            out.admins += 1
+        elif not rows[0].is_person:
+            out.channels += 1
+        elif len(rows) > 1:
+            out.doubled += 1
+        else:
+            out.eligible.append(rows[0])
+    out.eligible.sort(key=lambda c: c.message_id)
+    return out
+
+
+async def admin_ids(chat_id: int) -> set[int]:
+    try:
+        admins = await tg.call("getChatAdministrators", chat_id=chat_id)
+    except tg.TelegramError as e:
+        log.warning("getChatAdministrators %s failed: %s", chat_id, e)
+        return set()
+    return {a["user"]["id"] for a in admins}
+
+
+async def is_subscribed(channel_id: int, user_id: int) -> bool:
+    try:
+        m = await tg.call("getChatMember", chat_id=channel_id, user_id=user_id)
+    except tg.TelegramError as e:
+        text = str(e).lower()
+        if "user not found" in text or "participant_id_invalid" in text:
+            return False
+        raise NeedChannelAdmin(str(e)) from e
+    return m.get("status") in ("creator", "administrator", "member") or bool(
+        m.get("status") == "restricted" and m.get("is_member"))
+
+
+def who(c: GroupComment) -> str:
+    link = f'<a href="tg://user?id={c.sender_id}">{escape(c.name or "ishtirokchi")}</a>'
+    return f"{link} (@{escape(c.username)})" if c.username else link
+
+
+def summary(t: Tally) -> str:
+    out = f"Ishtirokchilar: {len(t.eligible)}"
+    if t.doubled:
+        out += f"\nIkki marta yozgani uchun chiqarildi: {t.doubled}"
+    if t.channels:
+        out += f"\nKanal nomidan yozgani uchun hisoblanmadi: {t.channels}"
+    return out
+
+
+async def say(chat_id: int, reply_to: int, html: str, strict: bool = False) -> bool:
+    """Reply in the thread. strict: fail (False) if the message replied to is gone."""
+    try:
+        await tg.call("sendMessage", chat_id=chat_id, text=html[:4096], parse_mode="HTML",
+                      disable_web_page_preview=True,
+                      reply_parameters={"message_id": reply_to, "allow_sending_without_reply": not strict})
+        return True
+    except tg.TelegramError as e:
+        if strict and "not found" in str(e).lower():
+            return False
+        log.warning("giveaway reply in %s failed: %s", chat_id, e)
+        return False
+
+
+# ---------- commands ----------
+
+def parse_command(text: str) -> tuple[str, str] | None:
+    if not text.startswith("/"):
+        return None
+    head, _, rest = text[1:].partition(" ")
+    name, _, bot = head.partition("@")
+    me = get_settings().bot_username.lower().lstrip("@")
+    if name.lower() not in COMMANDS or (bot and bot.lower() != me):
+        return None
+    return name.lower(), rest.strip()
+
+
+async def sender_is_admin(msg: dict, thread: GroupThread | None) -> bool:
+    chat_id = msg["chat"]["id"]
+    sc = (msg.get("sender_chat") or {}).get("id")
+    if sc and (sc == chat_id or (thread and sc == thread.channel_id)):
+        return True
+    uid = (msg.get("from") or {}).get("id")
+    if not uid or sc:
+        return False
+    try:
+        m = await tg.call("getChatMember", chat_id=chat_id, user_id=uid)
+    except tg.TelegramError:
+        return False
+    return m.get("status") in ADMIN_STATUSES
+
+
+async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd: str, arg: str) -> None:
+    chat_id, mid = msg["chat"]["id"], msg["message_id"]
+    if not await sender_is_admin(msg, thread):
+        return
+    if not thread:
+        await say(chat_id, mid, "Bu buyruqni konkurs postining izohlarida yozing.")
+        return
+
+    if cmd == "konkurs":
+        thread.giveaway, thread.closed_at = True, None
+        db.commit()
+        n = db.query(GroupComment).filter_by(chat_id=chat_id, root_id=thread.root_id).count()
+        await say(chat_id, mid, f"🎁 Konkurs belgilandi. Izohlar birinchisidan boshlab hisoblanadi, hozir {n} ta izoh bor.\n"
+                                "Qoida: har kim bir marta yozadi, ikki marta yozgan hisobdan chiqadi.")
+        return
+    if cmd == "stop":
+        thread.giveaway, thread.closed_at = True, utcnow()
+        db.commit()
+        t = tally(db, thread, await admin_ids(chat_id))
+        await say(chat_id, mid, f"⏹ Konkurs yopildi, bundan keyingi izohlar hisoblanmaydi.\n{summary(t)}")
+        return
+
+    t = tally(db, thread, await admin_ids(chat_id))
+    if cmd == "royxat":
+        await send_list(msg, thread, t)
+        return
+    if not t.eligible:
+        await say(chat_id, mid, "Hali ishtirokchi yo'q.")
+        return
+
+    if cmd == "raqam":
+        if not arg.isdigit() or not 1 <= int(arg) <= len(t.eligible):
+            await say(chat_id, mid, f"Raqamni 1 dan {len(t.eligible)} gacha yozing, masalan: /raqam 7")
+            return
+        n = int(arg)
+        c = t.eligible[n - 1]
+        try:
+            ok = await is_subscribed(thread.channel_id, c.sender_id)
+        except NeedChannelAdmin:
+            await say(chat_id, mid, NEED_ADMIN)
+            return
+        if not ok:
+            await say(chat_id, mid, f"№{n}: {who(c)} kanalga obuna emas, boshqa raqam oling.")
+            return
+        if not await say(chat_id, c.message_id, f"🎉 №{n}: {who(c)}\n{summary(t)}", strict=True):
+            await say(chat_id, mid, f"№{n} izohi o'chirilgan, boshqa raqam oling.")
+        return
+
+    # golib
+    want = min(int(arg), MAX_WINNERS) if arg.isdigit() and int(arg) > 0 else 1
+    number = {c.message_id: i for i, c in enumerate(t.eligible, 1)}
+    pool = [c for c in t.eligible if c.message_id not in set(thread.winners or [])]
+    order = secrets.SystemRandom().sample(pool, len(pool))
+    won, skipped = [], []
+    for c in order:
+        if len(won) >= want:
+            break
+        try:
+            if not await is_subscribed(thread.channel_id, c.sender_id):
+                skipped.append(f"№{number[c.message_id]} obuna emas")
+                continue
+        except NeedChannelAdmin:
+            await say(chat_id, mid, NEED_ADMIN)
+            return
+        place = f"{len(won) + 1}-g'olib" if want > 1 else "G'olib"
+        if await say(chat_id, c.message_id, f"🎉 {place}: №{number[c.message_id]}, {who(c)}\n{summary(t)}", strict=True):
+            won.append(c.message_id)
+        else:
+            skipped.append(f"№{number[c.message_id]} izohi o'chirilgan")
+    thread.winners = list(thread.winners or []) + won
+    db.commit()
+    if not won:
+        await say(chat_id, mid, "G'olib topilmadi: qolgan ishtirokchilarning hech biri shartga to'g'ri kelmadi.")
+    elif skipped:
+        await say(chat_id, mid, "Qayta tanlandi: " + ", ".join(skipped) + ".")
+
+
+async def send_list(msg: dict, thread: GroupThread, t: Tally) -> None:
+    chat_id = msg["chat"]["id"]
+    lines = [f"Konkurs ishtirokchilari ({len(t.eligible)} kishi)", summary(t), ""]
+    lines += [f"№{i}. {c.name or 'ishtirokchi'}" + (f" (@{c.username})" if c.username else "")
+              for i, c in enumerate(t.eligible, 1)]
+    text = "\n".join(lines)
+    uid = (msg.get("from") or {}).get("id")
+    if uid and not msg.get("sender_chat"):
+        try:
+            for i in range(0, len(text), 4000):
+                await tg.call("sendMessage", chat_id=uid, text=text[i:i + 4000])
+            await say(chat_id, msg["message_id"], "📋 Ro'yxatni shaxsiyga yubordim.")
+            return
+        except tg.TelegramError:
+            await say(chat_id, msg["message_id"],
+                      f"Shaxsiyga yubora olmadim: avval @{get_settings().bot_username.lstrip('@')} ga /start bosing.")
+            return
+    for i in range(0, len(text), 4000):   # anonymous admin: no private chat to send to
+        await say(chat_id, thread.root_id, escape(text[i:i + 4000]))
+
+
+async def handle(db: Session, msg: dict) -> bool:
+    """Record the message; run a giveaway command. True when the message was a command for Riko."""
+    thread = record(db, msg)
+    parsed = parse_command(_text(msg))
+    if not parsed:
+        return False
+    await handle_command(db, msg, thread, *parsed)
+    return True

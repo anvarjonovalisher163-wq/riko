@@ -11,7 +11,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from . import billing
 from .db import SessionLocal
 from .models import Generation, User, utcnow
-from .services import reminders, tg, videogen
+from .services import giveaways, reminders, tg, videogen
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler()
@@ -62,7 +62,16 @@ async def videos_job() -> None:
         db.close()
 
 
+async def purge_job() -> None:
+    db = SessionLocal()
+    try:
+        giveaways.purge(db)
+    finally:
+        db.close()
+
+
 def start() -> None:
+    scheduler.add_job(purge_job, "interval", hours=6, id="purge-comments", max_instances=1, coalesce=True)
     scheduler.add_job(reminders_job, "interval", seconds=30, id="reminders", max_instances=1, coalesce=True)
     scheduler.add_job(videos_job, "interval", seconds=20, id="videos", max_instances=1, coalesce=True)
     scheduler.start()

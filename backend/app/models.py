@@ -138,3 +138,32 @@ class CreditTx(Base):
     delta: Mapped[int] = mapped_column(Integer)
     reason: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class GroupThread(Base):
+    """A channel post as it lands in the linked discussion group; its comments are a thread."""
+    __tablename__ = "group_threads"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    root_id: Mapped[int] = mapped_column(BigInteger, index=True)   # message_id of the post copy in the group
+    channel_id: Mapped[int] = mapped_column(BigInteger, default=0)
+    giveaway: Mapped[bool] = mapped_column(Boolean, default=False)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    winners: Mapped[list] = mapped_column(JSON, default=list)      # comment message_ids already drawn
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class GroupComment(Base):
+    __tablename__ = "group_comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    root_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    message_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    sender_id: Mapped[int] = mapped_column(BigInteger)              # user id, or a channel's id when posted as one
+    is_person: Mapped[bool] = mapped_column(Boolean, default=True)
+    name: Mapped[str] = mapped_column(String(128), default="")
+    username: Mapped[str] = mapped_column(String(64), default="")
+    text: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

@@ -1,0 +1,192 @@
+import asyncio
+
+from app.models import GroupComment, GroupThread
+from app.services import giveaways, tg
+
+GROUP, CHANNEL, ADMIN = -1001, -1002, 900
+
+
+class FakeTG:
+    """Telegram stand-in: who is subscribed, who is admin, which messages were deleted."""
+
+    def __init__(self, subscribed=(), deleted=(), channel_admin=True):
+        self.subscribed, self.deleted, self.channel_admin = set(subscribed), set(deleted), channel_admin
+        self.sent = []
+
+    async def call(self, method, token=None, **p):
+        if method == "getChatAdministrators":
+            return [{"user": {"id": ADMIN}}]
+        if method == "getChatMember":
+            if p["chat_id"] == GROUP:
+                return {"status": "administrator" if p["user_id"] == ADMIN else "member"}
+            if not self.channel_admin:
+                raise tg.TelegramError("Bad Request: member list is inaccessible")
+            return {"status": "member" if p["user_id"] in self.subscribed else "left"}
+        if method == "sendMessage":
+            reply = (p.get("reply_parameters") or {}).get("message_id")
+            if reply in self.deleted and not p["reply_parameters"]["allow_sending_without_reply"]:
+                raise tg.TelegramError("Bad Request: message to be replied not found")
+            self.sent.append((p["chat_id"], reply, p["text"]))
+            return {"message_id": 1}
+        raise AssertionError(method)
+
+
+def post(mid=10, text="Kitob o'yini! Shart: sevimli kitobingizni yozing #konkurs"):
+    return {"message_id": mid, "chat": {"id": GROUP, "type": "supergroup"}, "is_automatic_forward": True,
+            "sender_chat": {"id": CHANNEL, "type": "channel", "title": "Blog"}, "text": text}
+
+
+def comment(mid, uid, text="Alkimyogar", root=10, name=None):
+    return {"message_id": mid, "chat": {"id": GROUP, "type": "supergroup"}, "message_thread_id": root,
+            "from": {"id": uid, "first_name": name or f"U{uid}", "is_bot": False}, "text": text}
+
+
+def run(db, fake, monkeypatch, msg):
+    monkeypatch.setattr(tg, "call", fake.call)
+    return asyncio.run(giveaways.handle(db, msg))
+
+
+def test_tagged_post_counts_from_the_first_comment(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    for mid, uid in ((11, 1), (12, 2), (13, 3)):
+        run(db, fake, monkeypatch, comment(mid, uid))
+    t = db.query(GroupThread).one()
+    assert t.giveaway and t.channel_id == CHANNEL
+    assert [c.message_id for c in giveaways.tally(db, t, set()).eligible] == [11, 12, 13]
+
+
+def test_untagged_post_is_kept_so_a_late_konkurs_still_starts_at_comment_one(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post(text="Oddiy post"))
+    run(db, fake, monkeypatch, comment(11, 1))
+    run(db, fake, monkeypatch, comment(12, 2))
+    assert not db.query(GroupThread).one().giveaway
+    assert run(db, fake, monkeypatch, comment(13, ADMIN, "/konkurs"))
+    assert db.query(GroupThread).one().giveaway
+    assert "hozir 2 ta izoh" in fake.sent[-1][2]
+
+
+def test_two_comments_disqualify_and_admins_channels_bots_do_not_count(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    run(db, fake, monkeypatch, comment(11, 1))
+    run(db, fake, monkeypatch, comment(12, 2))
+    run(db, fake, monkeypatch, comment(13, 1, "yana bir kitob"))         # second time: out
+    run(db, fake, monkeypatch, comment(14, ADMIN, "Omad!"))              # admin
+    bot = comment(15, 77)
+    bot["from"]["is_bot"] = True
+    run(db, fake, monkeypatch, bot)
+    as_channel = comment(16, 136817688)
+    as_channel["sender_chat"] = {"id": -1009, "type": "channel", "title": "Boshqa kanal"}
+    run(db, fake, monkeypatch, as_channel)
+    own_channel = comment(17, 136817688)
+    own_channel["sender_chat"] = {"id": CHANNEL, "type": "channel"}
+    run(db, fake, monkeypatch, own_channel)
+    t = giveaways.tally(db, db.query(GroupThread).one(), {ADMIN})
+    assert [c.sender_id for c in t.eligible] == [2]
+    assert (t.doubled, t.channels, t.admins) == (1, 1, 1)
+    assert db.query(GroupComment).count() == 5   # bot and own-channel messages are not stored
+
+
+def test_replies_inside_the_thread_count_as_comments(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    run(db, fake, monkeypatch, comment(11, 1))
+    reply = comment(12, 2)
+    del reply["message_thread_id"]
+    reply["reply_to_message"] = {"message_id": 11}
+    run(db, fake, monkeypatch, reply)
+    assert db.query(GroupComment).filter_by(message_id=12).one().root_id == 10
+
+
+def test_golib_replies_to_a_subscribed_winner_and_skips_the_rest(db, monkeypatch):
+    fake = FakeTG(subscribed={3})
+    run(db, fake, monkeypatch, post())
+    for mid, uid in ((11, 1), (12, 2), (13, 3)):
+        run(db, fake, monkeypatch, comment(mid, uid))
+    run(db, fake, monkeypatch, comment(20, ADMIN, "/golib"))
+    winner = [s for s in fake.sent if "G'olib" in s[2]]
+    assert len(winner) == 1 and winner[0][1] == 13 and "№3" in winner[0][2]
+    assert "Ishtirokchilar: 3" in winner[0][2]
+    assert db.query(GroupThread).one().winners == [13]
+    # a second draw never picks the same person again
+    run(db, fake, monkeypatch, comment(21, ADMIN, "/golib"))
+    assert "G'olib topilmadi" in fake.sent[-1][2]
+
+
+def test_golib_skips_a_deleted_comment(db, monkeypatch):
+    fake = FakeTG(subscribed={1, 2}, deleted={11})
+    run(db, fake, monkeypatch, post())
+    run(db, fake, monkeypatch, comment(11, 1))
+    run(db, fake, monkeypatch, comment(12, 2))
+    run(db, fake, monkeypatch, comment(20, ADMIN, "/golib"))
+    assert any(s[1] == 12 and "G'olib" in s[2] for s in fake.sent)
+
+
+def test_raqam_finds_the_numbered_comment(db, monkeypatch):
+    fake = FakeTG(subscribed={2})
+    run(db, fake, monkeypatch, post())
+    for mid, uid in ((11, 1), (12, 2), (13, 3)):
+        run(db, fake, monkeypatch, comment(mid, uid))
+    run(db, fake, monkeypatch, comment(20, ADMIN, "/raqam 2"))
+    assert fake.sent[-1][1] == 12 and "№2" in fake.sent[-1][2]
+    run(db, fake, monkeypatch, comment(21, ADMIN, "/raqam 3"))
+    assert "obuna emas" in fake.sent[-1][2]
+    run(db, fake, monkeypatch, comment(22, ADMIN, "/raqam 9"))
+    assert "1 dan 3 gacha" in fake.sent[-1][2]
+
+
+def test_only_admins_run_commands_and_riko_must_be_channel_admin(db, monkeypatch):
+    fake = FakeTG(channel_admin=False)
+    run(db, fake, monkeypatch, post())
+    run(db, fake, monkeypatch, comment(11, 1))
+    run(db, fake, monkeypatch, comment(12, 2, "/golib"))
+    assert fake.sent == []
+    run(db, fake, monkeypatch, comment(13, ADMIN, "/golib"))
+    assert "kanalda ham admin" in fake.sent[-1][2]
+
+
+def test_stop_freezes_the_list(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    run(db, fake, monkeypatch, comment(11, 1))
+    run(db, fake, monkeypatch, comment(12, ADMIN, "/stop"))
+    run(db, fake, monkeypatch, comment(13, 2))
+    t = giveaways.tally(db, db.query(GroupThread).one(), {ADMIN})
+    assert [c.sender_id for c in t.eligible] == [1]
+
+
+def test_royxat_goes_to_the_admin_privately(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    run(db, fake, monkeypatch, comment(11, 1, name="Aziz"))
+    run(db, fake, monkeypatch, comment(12, ADMIN, "/royxat"))
+    assert any(s[0] == ADMIN and "№1. Aziz" in s[2] for s in fake.sent)
+
+
+def test_purge_drops_old_ordinary_threads_and_keeps_giveaways_longer(db, monkeypatch):
+    from datetime import timedelta
+
+    from app.models import utcnow
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post(10, "Oddiy"))
+    run(db, fake, monkeypatch, comment(11, 1))
+    run(db, fake, monkeypatch, post(20))
+    run(db, fake, monkeypatch, comment(21, 1, root=20))
+    for t in db.query(GroupThread).all():
+        t.created_at = utcnow() - timedelta(days=20)
+    db.commit()
+    giveaways.purge(db)
+    assert [t.root_id for t in db.query(GroupThread).all()] == [20]
+    assert [c.message_id for c in db.query(GroupComment).all()] == [21]
+
+
+def test_webhook_records_comments_without_answering_them(client, monkeypatch, db):
+    fake = FakeTG()
+    monkeypatch.setattr(tg, "call", fake.call)
+    hook = {"X-Telegram-Bot-Api-Secret-Token": "hook-secret"}
+    client.post("/tg/hook-secret", headers=hook, json={"update_id": 1, "message": post()})
+    client.post("/tg/hook-secret", headers=hook, json={"update_id": 2, "message": comment(11, 1)})
+    assert fake.sent == []
+    assert db.query(GroupComment).count() == 1

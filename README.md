@@ -90,3 +90,12 @@ cd /opt/riko/backend && sudo -u riko ../.venv/bin/python -m scripts.make_emoji_p
 ```
 
 Emojilar ko'rinishi uchun bot egasida Telegram Premium bo'lishi kerak (Bot API 9.4). Premium bo'lmasa, oddiy emoji chiqadi.
+
+## Konkurslar (kanal izohlarida)
+
+Riko kanalning muhokama guruhida admin bo'lsa, har bir post izohlarini 14 kun (konkurs postlarini 60 kun) saqlaydi.
+Obunani tekshirish uchun Riko kanalda ham admin bo'lishi kerak (huquqlar shart emas).
+
+- Post matnida `#konkurs` bo'lsa, birinchi izohdan boshlab hisoblanadi. Belgini unutsangiz, izohlarda `/konkurs` deb yozing: hisob baribir birinchi izohdan.
+- Har kim bir marta yozadi; ikki marta yozgan, adminlar, botlar va kanal nomidan yozganlar hisoblanmaydi.
+- `/golib [n]` tasodifiy g'olib(lar), obuna bo'lmaganlar va o'chirilgan izohlar o'tkazib yuboriladi; `/raqam N` boshqa random dasturdan olingan raqam; `/stop` yangi izohlarni to'xtatadi; `/royxat` raqamlangan ro'yxatni adminga shaxsiyda yuboradi.
