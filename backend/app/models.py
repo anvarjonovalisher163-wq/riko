@@ -148,6 +148,8 @@ class GroupThread(Base):
     chat_id: Mapped[int] = mapped_column(BigInteger, index=True)
     root_id: Mapped[int] = mapped_column(BigInteger, index=True)   # message_id of the post copy in the group
     channel_id: Mapped[int] = mapped_column(BigInteger, default=0)
+    post_id: Mapped[int] = mapped_column(BigInteger, default=0)          # the post's id in the channel
+    channel_username: Mapped[str] = mapped_column(String(64), default="")
     giveaway: Mapped[bool] = mapped_column(Boolean, default=False)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     winners: Mapped[list] = mapped_column(JSON, default=list)      # comment message_ids already drawn

@@ -32,6 +32,7 @@ def init_db() -> None:
 _NEW_COLUMNS = {
     "projects": {"template": "VARCHAR(32) DEFAULT ''", "data": "JSON"},
     "group_comments": {"album": "VARCHAR(32) DEFAULT ''"},
+    "group_threads": {"post_id": "BIGINT DEFAULT 0", "channel_username": "VARCHAR(64) DEFAULT ''"},
 }
 
 

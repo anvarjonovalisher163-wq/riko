@@ -14,6 +14,8 @@ class FakeTG:
         self.sent = []
 
     async def call(self, method, token=None, **p):
+        if method == "getChat":
+            return {"id": p["chat_id"], "username": ""}
         if method == "getChatAdministrators":
             return [{"user": {"id": ADMIN}}]
         if method == "getChatMember":
@@ -162,7 +164,7 @@ def test_royxat_goes_to_the_admin_privately(db, monkeypatch):
     run(db, fake, monkeypatch, post())
     run(db, fake, monkeypatch, comment(11, 1, name="Aziz"))
     run(db, fake, monkeypatch, comment(12, ADMIN, "/royxat"))
-    assert any(s[0] == ADMIN and "№1. Aziz" in s[2] for s in fake.sent)
+    assert any(s[0] == ADMIN and "№1. <a href=" in s[2] and "Aziz</a>" in s[2] for s in fake.sent)
 
 
 def test_purge_drops_old_ordinary_threads_and_keeps_giveaways_longer(db, monkeypatch):
@@ -317,8 +319,34 @@ def test_ishtirokchilar_posts_the_list_in_the_comments(db, monkeypatch):
         run(db, fake, monkeypatch, comment(100 + i, 1000 + i, name=f"Ishtirokchi raqam {i}"))
     run(db, fake, monkeypatch, comment(999, ADMIN, "/ishtirokchilar"))
     public = [x for x in fake.sent if x[0] == GROUP]
-    assert 1 < len(public) <= 4 and all(len(x[2]) <= 4096 for x in public)
+    import re
+    assert 1 < len(public) <= 4 and all(len(re.sub(r"<[^>]+>", "", x[2])) <= 4096 for x in public)
     text = "".join(x[2] for x in public)
-    assert "(300 kishi)" in text and "№1. Ishtirokchi raqam 0" in text and "№300." in text
+    assert "(300 kishi)" in text and "Ishtirokchi raqam 0</a>" in text and "№300." in text
     run(db, fake, monkeypatch, comment(1000, 5, "/ishtirokchilar"))   # not an admin: nothing
     assert len([x for x in fake.sent if x[0] == GROUP]) == len(public)
+
+
+def test_list_names_link_to_their_comments(db, monkeypatch):
+    fake = FakeTG()
+    p = post()
+    p["forward_origin"] = {"type": "channel", "chat": {"id": CHANNEL, "username": "alisher_blog"}, "message_id": 555}
+    run(db, fake, monkeypatch, p)
+    run(db, fake, monkeypatch, comment(11, 1, name="Aziz <b>"))
+    run(db, fake, monkeypatch, comment(20, ADMIN, "/ishtirokchilar"))
+    text = fake.sent[-1][2]
+    assert '№1. <a href="https://t.me/alisher_blog/555?comment=11">Aziz &lt;b&gt;</a>' in text
+
+
+def test_old_threads_learn_the_post_id_or_fall_back_to_a_group_link(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())                       # no forward_origin: post id unknown
+    run(db, fake, monkeypatch, comment(11, 1))
+    run(db, fake, monkeypatch, comment(20, ADMIN, "/ishtirokchilar"))
+    assert 'href="https://t.me/c/1/11?thread=10"' in fake.sent[-1][2]   # -1001 -> c/1
+    later = comment(12, 2)
+    later["reply_to_message"] = {"message_id": 10, "is_automatic_forward": True,
+                                 "forward_origin": {"type": "channel", "chat": {"id": CHANNEL}, "message_id": 77}}
+    run(db, fake, monkeypatch, later)
+    run(db, fake, monkeypatch, comment(21, ADMIN, "/ishtirokchilar"))
+    assert 'href="https://t.me/c/2/77?comment=11"' in fake.sent[-1][2]     # private channel -1002 -> c/2

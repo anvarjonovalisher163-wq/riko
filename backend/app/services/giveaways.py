@@ -81,6 +81,18 @@ def _text(msg: dict) -> str:
     return msg.get("text") or msg.get("caption") or ""
 
 
+def channel_post(fwd: dict) -> tuple[int, str]:
+    """(post id in the channel, channel @username) of a post copied into the discussion group."""
+    origin = fwd.get("forward_origin") or {}
+    chat = origin.get("chat") or fwd.get("forward_from_chat") or fwd.get("sender_chat") or {}
+    return int(origin.get("message_id") or fwd.get("forward_from_message_id") or 0), chat.get("username") or ""
+
+
+def fill_post(thread: GroupThread, fwd: dict) -> None:
+    if not thread.post_id:
+        thread.post_id, thread.channel_username = channel_post(fwd)
+
+
 def find_root(db: Session, msg: dict) -> GroupThread | None:
     """The channel post thread this message belongs to, if any."""
     chat_id = msg["chat"]["id"]
@@ -97,7 +109,8 @@ def find_root(db: Session, msg: dict) -> GroupThread | None:
                             channel_id=(reply.get("sender_chat") or {}).get("id", 0),
                             giveaway=TAG in _text(reply).lower())
             db.add(t)
-            db.commit()
+        fill_post(t, reply)
+        db.commit()
         return t
     if reply:
         c = db.query(GroupComment).filter_by(chat_id=chat_id, message_id=reply["message_id"]).first()
@@ -117,12 +130,17 @@ def record(db: Session, msg: dict) -> GroupThread | None:
     chat_id = msg["chat"]["id"]
     if msg.get("is_automatic_forward"):
         if not db.query(GroupThread).filter_by(chat_id=chat_id, root_id=msg["message_id"]).first():
+            post_id, uname = channel_post(msg)
             db.add(GroupThread(chat_id=chat_id, root_id=msg["message_id"],
-                               channel_id=(msg.get("sender_chat") or {}).get("id", 0),
-                               giveaway=TAG in _text(msg).lower()))
+                               channel_id=(msg.get("sender_chat") or {}).get("id", 0), post_id=post_id,
+                               channel_username=uname, giveaway=TAG in _text(msg).lower()))
             db.commit()
         return None
     thread = find_root(db, msg)
+    reply = msg.get("reply_to_message") or {}
+    if thread and not thread.post_id and reply.get("is_automatic_forward"):
+        fill_post(thread, reply)   # threads kept before post ids were: learn it from a comment
+        db.commit()
     if not thread or _text(msg).startswith("/") or addressed_to_riko(msg):
         return thread   # commands and talk with Riko are not entries
     if thread.closed_at:
@@ -370,7 +388,7 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
         await send_list(msg, thread, t)
         return
     if cmd == "ishtirokchilar":
-        await post_list(msg, t)
+        await post_list(msg, thread, t)
         return
     if not t.eligible:
         await say(chat_id, mid, "Hali ishtirokchi yo'q.")
@@ -456,41 +474,83 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
         await say(chat_id, mid, "Qayta tanlandi: " + ", ".join(skipped) + ".")
 
 
-def list_lines(t: Tally) -> list[str]:
-    lines = [f"Konkurs ishtirokchilari ({len(t.eligible)} kishi)", summary(t), ""]
-    return lines + [f"№{i}. {c.name or 'ishtirokchi'}" + (f" (@{c.username})" if c.username else "")
-                    for i, c in enumerate(t.eligible, 1)]
+def _internal(chat_id: int) -> str:
+    """-1001234567890 -> 1234567890, the id t.me/c/ links use."""
+    s = str(chat_id)
+    return s[4:] if s.startswith("-100") else s.lstrip("-")
 
 
-async def post_list(msg: dict, t: Tally) -> None:
+_group_usernames: dict[int, str] = {}
+
+
+async def group_username(chat_id: int) -> str:
+    if chat_id not in _group_usernames:
+        try:
+            _group_usernames[chat_id] = (await tg.call("getChat", chat_id=chat_id)).get("username") or ""
+        except tg.TelegramError:
+            return ""
+    return _group_usernames[chat_id]
+
+
+def comment_link(thread: GroupThread, c: GroupComment, group_uname: str = "") -> str:
+    """A link that opens this comment: under the channel post when its id is known, else in the group."""
+    if thread.post_id:
+        where = thread.channel_username or f"c/{_internal(thread.channel_id)}"
+        return f"https://t.me/{where}/{thread.post_id}?comment={c.message_id}"
+    where = group_uname or f"c/{_internal(thread.chat_id)}"
+    return f"https://t.me/{where}/{c.message_id}?thread={thread.root_id}"
+
+
+async def list_lines(thread: GroupThread, t: Tally) -> list[tuple[str, int]]:
+    """(HTML line, visible length): each name opens that person's comment."""
+    gu = "" if thread.post_id else await group_username(thread.chat_id)
+    head = [f"Konkurs ishtirokchilari ({len(t.eligible)} kishi)", *summary(t).split("\n"), ""]
+    out = [(escape(x), len(x)) for x in head]
+    for i, c in enumerate(t.eligible, 1):
+        name = c.name or "ishtirokchi"
+        tail = f" (@{c.username})" if c.username else ""
+        out.append((f'№{i}. <a href="{comment_link(thread, c, gu)}">{escape(name)}</a>{escape(tail)}',
+                    len(f"№{i}. {name}{tail}")))
+    return out
+
+
+def chunks(lines: list[tuple[str, int]], limit: int = 3800) -> list[str]:
+    """Join HTML lines into messages whose visible text stays under Telegram's limit."""
+    parts, cur, size = [], [], 0
+    for html, n in lines:
+        if cur and size + n + 1 > limit:
+            parts.append("\n".join(cur))
+            cur, size = [], 0
+        cur.append(html)
+        size += n + 1
+    if cur:
+        parts.append("\n".join(cur))
+    return parts
+
+
+async def post_list(msg: dict, thread: GroupThread, t: Tally) -> None:
     """The numbered list in the thread, a few long messages (never one per participant)."""
-    chunks, cur = [], ""
-    for line in list_lines(t):
-        if len(cur) + len(line) + 1 > 3800:
-            chunks.append(cur)
-            cur = ""
-        cur += line + "\n"
-    chunks.append(cur)
-    for part in chunks:
-        await say(msg["chat"]["id"], msg["message_id"], escape(part.rstrip()))
+    for part in chunks(await list_lines(thread, t)):
+        await say(msg["chat"]["id"], msg["message_id"], part)
 
 
 async def send_list(msg: dict, thread: GroupThread, t: Tally) -> None:
     chat_id = msg["chat"]["id"]
-    text = "\n".join(list_lines(t))
+    parts = chunks(await list_lines(thread, t))
     uid = (msg.get("from") or {}).get("id")
     if uid and not msg.get("sender_chat"):
         try:
-            for i in range(0, len(text), 4000):
-                await tg.call("sendMessage", chat_id=uid, text=text[i:i + 4000])
+            for part in parts:
+                await tg.call("sendMessage", chat_id=uid, text=part, parse_mode="HTML",
+                              disable_web_page_preview=True)
             await say(chat_id, msg["message_id"], "📋 Ro'yxatni shaxsiyga yubordim.")
             return
         except tg.TelegramError:
             await say(chat_id, msg["message_id"],
                       f"Shaxsiyga yubora olmadim: avval @{get_settings().bot_username.lstrip('@')} ga /start bosing.")
             return
-    for i in range(0, len(text), 4000):   # anonymous admin: no private chat to send to
-        await say(chat_id, thread.root_id, escape(text[i:i + 4000]))
+    for part in parts:   # anonymous admin: no private chat to send to
+        await say(chat_id, thread.root_id, part)
 
 
 async def handle(db: Session, msg: dict) -> bool:
