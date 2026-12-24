@@ -20,8 +20,10 @@ Admin commands, written in the post's comments:
 
 Reactions are counted from the moment Riko gets them (Telegram cannot tell a bot the
 reactions a message already had). A person's reaction on their own comment does not
-count; every other reaction does, three emoji from one person being three.
+count, nor does one from anyone not subscribed to the channel; every other reaction
+does, three emoji from one person being three.
 """
+import asyncio
 import logging
 import secrets
 from dataclasses import dataclass, field
@@ -242,15 +244,23 @@ def record_reaction(db: Session, upd: dict) -> bool:
 async def reaction_scores(db: Session, thread: GroupThread, t: Tally) -> list[tuple[GroupComment, int]]:
     """(comment, reactions) for every participant's comment, most first; ties go to the earlier comment.
 
-    Every reaction counts (one person's three emoji are three); only a person's reactions
-    on their own comment do not.
+    Every reaction counts (one person's three emoji are three), except a person's reactions on
+    their own comment and reactions from anyone not subscribed to the channel.
     """
     ids = {c.message_id: c for c in t.eligible}
-    rows = db.query(CommentReaction).filter(CommentReaction.chat_id == thread.chat_id,
-                                            CommentReaction.message_id.in_(list(ids) or [0])).all()
+    rows = [r for r in db.query(CommentReaction).filter(CommentReaction.chat_id == thread.chat_id,
+                                                        CommentReaction.message_id.in_(list(ids) or [0]))
+            if r.reactor_id != ids[r.message_id].sender_id]
+    gate = asyncio.Semaphore(10)
+
+    async def check(rid: int) -> tuple[int, bool]:
+        async with gate:
+            return rid, await is_subscribed(thread.channel_id, rid)
+
+    subscribed = {rid for rid, ok in await asyncio.gather(*(check(r) for r in {r.reactor_id for r in rows})) if ok}
     score = dict.fromkeys(ids, 0)
     for r in rows:
-        if r.reactor_id != ids[r.message_id].sender_id:
+        if r.reactor_id in subscribed:
             score[r.message_id] += 1
     return sorted(((ids[m], n) for m, n in score.items()), key=lambda x: (-x[1], x[0].message_id))
 
@@ -314,7 +324,11 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
         return
 
     if cmd == "top" or (cmd == "golib" and arg.lower().startswith("reak")):
-        scores = await reaction_scores(db, thread, t)
+        try:
+            scores = await reaction_scores(db, thread, t)
+        except NeedChannelAdmin:
+            await say(chat_id, mid, NEED_ADMIN)
+            return
         number = {c.message_id: i for i, c in enumerate(t.eligible, 1)}
         if cmd == "top":
             n = min(int(arg), TOP_MAX) if arg.isdigit() and int(arg) > 0 else TOP_DEFAULT

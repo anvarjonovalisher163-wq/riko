@@ -209,16 +209,16 @@ def setup_reactions(db, fake, monkeypatch):
         giveaways.record_reaction(db, upd)
 
 
-def test_every_reaction_counts_except_on_your_own_comment(db, monkeypatch):
-    fake = FakeTG(subscribed={1, 2, 3})
+def test_every_reaction_counts_except_own_comment_and_unsubscribed(db, monkeypatch):
+    fake = FakeTG(subscribed={1, 2, 3, 50, 51})   # 52 is not subscribed
     setup_reactions(db, fake, monkeypatch)
     t = db.query(GroupThread).one()
     scores = asyncio.run(giveaways.reaction_scores(db, t, giveaways.tally(db, t, {ADMIN})))
-    assert [(c.message_id, n) for c, n in scores] == [(11, 4), (12, 3), (13, 0)]
+    assert [(c.message_id, n) for c, n in scores] == [(11, 4), (12, 2), (13, 0)]
 
 
 def test_reaction_tie_goes_to_the_earlier_comment(db, monkeypatch):
-    fake = FakeTG()
+    fake = FakeTG(subscribed={50, 51})
     run(db, fake, monkeypatch, post())
     run(db, fake, monkeypatch, comment(11, 1))
     run(db, fake, monkeypatch, comment(12, 2))
