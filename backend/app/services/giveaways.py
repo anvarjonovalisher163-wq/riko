@@ -14,7 +14,8 @@ Admin commands, written in the post's comments:
   /golib [n]    draw n winners at random (default 1), skipping anyone not subscribed
   /raqam N      show participant №N (a number from any outside random tool)
   /stop         stop counting new comments
-  /royxat       send the numbered list of participants
+  /royxat       send the numbered list of participants to the admin privately
+  /ishtirokchilar  post the numbered list in the comments, for everyone
   /top [n]      the n comments with the most reactions (default 10)
   /golib reaksiya  the comment with the most reactions wins
 
@@ -39,7 +40,7 @@ from . import tg
 log = logging.getLogger(__name__)
 
 TAG = "#konkurs"
-COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat", "top", "qoidalar"}
+COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat", "ishtirokchilar", "top", "qoidalar"}
 RULE_WORDS = ("qoida", "shart", "правил", "услови")   # "Riko, konkurs shartlari qanday?"
 PUBLIC = {"qoidalar"}          # anyone may ask; the rest are for admins
 RULES_COOLDOWN = 60            # seconds between rule posts in one thread
@@ -368,6 +369,9 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
     if cmd == "royxat":
         await send_list(msg, thread, t)
         return
+    if cmd == "ishtirokchilar":
+        await post_list(msg, t)
+        return
     if not t.eligible:
         await say(chat_id, mid, "Hali ishtirokchi yo'q.")
         return
@@ -452,12 +456,28 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
         await say(chat_id, mid, "Qayta tanlandi: " + ", ".join(skipped) + ".")
 
 
+def list_lines(t: Tally) -> list[str]:
+    lines = [f"Konkurs ishtirokchilari ({len(t.eligible)} kishi)", summary(t), ""]
+    return lines + [f"№{i}. {c.name or 'ishtirokchi'}" + (f" (@{c.username})" if c.username else "")
+                    for i, c in enumerate(t.eligible, 1)]
+
+
+async def post_list(msg: dict, t: Tally) -> None:
+    """The numbered list in the thread, a few long messages (never one per participant)."""
+    chunks, cur = [], ""
+    for line in list_lines(t):
+        if len(cur) + len(line) + 1 > 3800:
+            chunks.append(cur)
+            cur = ""
+        cur += line + "\n"
+    chunks.append(cur)
+    for part in chunks:
+        await say(msg["chat"]["id"], msg["message_id"], escape(part.rstrip()))
+
+
 async def send_list(msg: dict, thread: GroupThread, t: Tally) -> None:
     chat_id = msg["chat"]["id"]
-    lines = [f"Konkurs ishtirokchilari ({len(t.eligible)} kishi)", summary(t), ""]
-    lines += [f"№{i}. {c.name or 'ishtirokchi'}" + (f" (@{c.username})" if c.username else "")
-              for i, c in enumerate(t.eligible, 1)]
-    text = "\n".join(lines)
+    text = "\n".join(list_lines(t))
     uid = (msg.get("from") or {}).get("id")
     if uid and not msg.get("sender_chat"):
         try:

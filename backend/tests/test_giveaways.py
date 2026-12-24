@@ -308,3 +308,17 @@ def test_a_screenshot_or_an_album_is_one_entry(db, monkeypatch):
     run(db, fake, monkeypatch, comment(15, 1, "yana"))   # writing again after the album still counts as twice
     t = giveaways.tally(db, db.query(GroupThread).one(), set())
     assert [c.message_id for c in t.eligible] == [14] and t.doubled == 1
+
+
+def test_ishtirokchilar_posts_the_list_in_the_comments(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    for i in range(300):
+        run(db, fake, monkeypatch, comment(100 + i, 1000 + i, name=f"Ishtirokchi raqam {i}"))
+    run(db, fake, monkeypatch, comment(999, ADMIN, "/ishtirokchilar"))
+    public = [x for x in fake.sent if x[0] == GROUP]
+    assert 1 < len(public) <= 4 and all(len(x[2]) <= 4096 for x in public)
+    text = "".join(x[2] for x in public)
+    assert "(300 kishi)" in text and "№1. Ishtirokchi raqam 0" in text and "№300." in text
+    run(db, fake, monkeypatch, comment(1000, 5, "/ishtirokchilar"))   # not an admin: nothing
+    assert len([x for x in fake.sent if x[0] == GROUP]) == len(public)
