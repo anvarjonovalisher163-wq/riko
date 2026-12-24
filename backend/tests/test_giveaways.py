@@ -257,3 +257,19 @@ def test_webhook_takes_reaction_updates(client, monkeypatch, db):
     client.post("/tg/hook-secret", headers=hook, json={"update_id": 3, "message_reaction": react(11, 50, "❤")})
     from app.models import CommentReaction
     assert db.query(CommentReaction).count() == 1
+
+
+def test_anyone_can_ask_for_the_rules(db, monkeypatch):
+    giveaways._rules_sent.clear()
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    assert run(db, fake, monkeypatch, comment(11, 1, "/qoidalar"))
+    assert fake.sent[-1][1] == 11 and "Konkurs qoidalari" in fake.sent[-1][2]
+    run(db, fake, monkeypatch, comment(12, 2, "/qoidalar"))          # within a minute: no repeat
+    assert len(fake.sent) == 1
+    giveaways._rules_sent.clear()
+    assert run(db, fake, monkeypatch, comment(13, 3, "Riko, qoidalar qanaqa?"))
+    assert "Konkurs qoidalari" in fake.sent[-1][2]
+    assert not run(db, fake, monkeypatch, comment(14, 4, "qoidalarni o'qidim"))   # not addressed to Riko
+    # asking does not make anyone a participant
+    assert db.query(GroupComment).filter(GroupComment.message_id.in_([11, 12, 13])).count() == 0

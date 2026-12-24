@@ -39,7 +39,26 @@ from . import tg
 log = logging.getLogger(__name__)
 
 TAG = "#konkurs"
-COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat", "top"}
+COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat", "top", "qoidalar"}
+PUBLIC = {"qoidalar"}          # anyone may ask; the rest are for admins
+RULES_COOLDOWN = 60            # seconds between rule posts in one thread
+_rules_sent: dict[tuple[int, int], float] = {}
+
+RULES = (
+    "📜 Konkurs qoidalari\n\n"
+    "1. Har kim post izohiga faqat bir marta yozadi. Ikki yoki undan ko'p marta yozgan "
+    "(boshqalarning izohiga javob ham) hisobdan butunlay chiqadi.\n"
+    "2. Izohlar birinchisidan boshlab yozilish tartibida raqamlanadi. Raqam faqat qoidaga "
+    "to'g'ri kelgan ishtirokchilarga beriladi.\n"
+    "3. G'olib kanalga obuna bo'lishi shart. Obuna bo'lmagan yoki izohini o'chirgan odam "
+    "o'tkazib yuboriladi va keyingisi tanlanadi.\n"
+    "4. Adminlar, botlar va kanal nomidan yozilgan izohlar ishtirok etmaydi.\n"
+    "5. Tasodifiy g'olibni Riko kriptografik tasodifiy son bilan tanlaydi: natijani hech kim "
+    "oldindan bilmaydi va o'zgartira olmaydi. Bir odam ikki marta g'olib bo'lmaydi.\n"
+    "6. Reaksiya bo'yicha konkursda har bir reaksiya hisoblanadi (bir odamning 3 ta reaksiyasi "
+    "3 ta). O'z izohiga qo'yilgan va kanalga obuna bo'lmaganlarning reaksiyasi hisoblanmaydi. "
+    "Teng bo'lsa, oldin yozilgan izoh yutadi."
+)
 TOP_DEFAULT, TOP_MAX = 10, 30
 KEEP = timedelta(days=14)
 KEEP_GIVEAWAY = timedelta(days=60)
@@ -293,8 +312,27 @@ async def sender_is_admin(msg: dict, thread: GroupThread | None) -> bool:
     return m.get("status") in ADMIN_STATUSES
 
 
+async def send_rules(msg: dict, thread: GroupThread | None, now: float | None = None) -> None:
+    import time
+    now = time.monotonic() if now is None else now
+    key = (msg["chat"]["id"], thread.root_id if thread else 0)
+    if now - _rules_sent.get(key, -1e9) < RULES_COOLDOWN:
+        return
+    _rules_sent[key] = now
+    await say(msg["chat"]["id"], msg["message_id"], escape(RULES))
+
+
+def asks_rules(msg: dict) -> bool:
+    from . import group_replies
+    text = _text(msg).lower()
+    return "qoida" in text and group_replies.is_addressed(msg, get_settings().bot_username)
+
+
 async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd: str, arg: str) -> None:
     chat_id, mid = msg["chat"]["id"], msg["message_id"]
+    if cmd in PUBLIC:
+        await send_rules(msg, thread)
+        return
     if not await sender_is_admin(msg, thread):
         return
     if not thread:
@@ -426,8 +464,12 @@ async def send_list(msg: dict, thread: GroupThread, t: Tally) -> None:
 
 async def handle(db: Session, msg: dict) -> bool:
     """Record the message; run a giveaway command. True when the message was a command for Riko."""
-    thread = record(db, msg)
     parsed = parse_command(_text(msg))
+    if not parsed and not msg.get("is_automatic_forward") and asks_rules(msg):
+        # "Riko, qoidalar qanaqa?": a question to Riko, not an entry, so it is not recorded
+        await send_rules(msg, find_root(db, msg))
+        return True
+    thread = record(db, msg)
     if not parsed:
         return False
     await handle_command(db, msg, thread, *parsed)
