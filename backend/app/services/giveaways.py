@@ -48,7 +48,8 @@ _rules_sent: dict[tuple[int, int], float] = {}
 RULES = (
     "📜 Konkurs qoidalari\n\n"
     "1. Har kim post izohiga faqat bir marta yozadi. Ikki yoki undan ko'p marta yozgan "
-    "(boshqalarning izohiga javob ham) hisobdan butunlay chiqadi.\n"
+    "(boshqalarning izohiga javob ham) hisobdan butunlay chiqadi. Riko'ga yozilgan xabarlar "
+    "(\"Riko\", \"Riko salom\", Riko'ning javobiga javob) hisoblanmaydi.\n"
     "2. Izohlar birinchisidan boshlab yozilish tartibida raqamlanadi. Raqam faqat qoidaga "
     "to'g'ri kelgan ishtirokchilarga beriladi.\n"
     "3. G'olib kanalga obuna bo'lishi shart. Obuna bo'lmagan yoki izohini o'chirgan odam "
@@ -104,6 +105,12 @@ def find_root(db: Session, msg: dict) -> GroupThread | None:
     return None
 
 
+def addressed_to_riko(msg: dict) -> bool:
+    """"Riko", "Riko salom", @username or a reply to Riko: a chat with the bot, not a giveaway entry."""
+    from . import group_replies
+    return group_replies.is_addressed(msg, get_settings().bot_username)
+
+
 def record(db: Session, msg: dict) -> GroupThread | None:
     """Store a discussion-group message: a new channel post opens a thread, a comment joins one."""
     chat_id = msg["chat"]["id"]
@@ -115,8 +122,8 @@ def record(db: Session, msg: dict) -> GroupThread | None:
             db.commit()
         return None
     thread = find_root(db, msg)
-    if not thread or _text(msg).startswith("/"):
-        return thread
+    if not thread or _text(msg).startswith("/") or addressed_to_riko(msg):
+        return thread   # commands and talk with Riko are not entries
     if thread.closed_at:
         return thread
     sender_chat = msg.get("sender_chat")
@@ -324,9 +331,8 @@ async def send_rules(msg: dict, thread: GroupThread | None, now: float | None = 
 
 
 def asks_rules(msg: dict) -> bool:
-    from . import group_replies
     text = _text(msg).lower()
-    return any(w in text for w in RULE_WORDS) and group_replies.is_addressed(msg, get_settings().bot_username)
+    return any(w in text for w in RULE_WORDS) and addressed_to_riko(msg)
 
 
 async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd: str, arg: str) -> None:

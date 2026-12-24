@@ -97,7 +97,7 @@ Riko kanalning muhokama guruhida admin bo'lsa, har bir post izohlarini 14 kun (k
 Obunani tekshirish uchun Riko kanalda ham admin bo'lishi kerak (huquqlar shart emas).
 
 - Post matnida `#konkurs` bo'lsa, birinchi izohdan boshlab hisoblanadi. Belgini unutsangiz, izohlarda `/konkurs` deb yozing: hisob baribir birinchi izohdan.
-- Har kim bir marta yozadi; ikki marta yozgan, adminlar, botlar va kanal nomidan yozganlar hisoblanmaydi.
+- Har kim bir marta yozadi; ikki marta yozgan, adminlar, botlar va kanal nomidan yozganlar hisoblanmaydi. Riko'ga murojaatlar ("Riko", @username, Riko'ning javobiga javob) izoh hisoblanmaydi.
 - `/golib [n]` tasodifiy g'olib(lar), obuna bo'lmaganlar va o'chirilgan izohlar o'tkazib yuboriladi; `/raqam N` boshqa random dasturdan olingan raqam; `/stop` yangi izohlarni to'xtatadi; `/royxat` raqamlangan ro'yxatni adminga shaxsiyda yuboradi.
 - Qoidalarni har kim so'rashi mumkin: `/qoidalar` yoki "Riko, qoidalar qanaqa?" (bu savol ishtirok hisoblanmaydi, bir postda daqiqasiga bir marta javob beradi).
 - Reaksiyalar avtomatik sanaladi (Riko o'rnatilgandan keyin qo'yilganlari): `/top [n]` eng ko'p reaksiya yig'gan izohlar, `/golib reaksiya` eng ko'p reaksiya olgan izoh g'olib. Har bir reaksiya hisoblanadi (bir odamning 3 ta reaksiyasi 3 ta), o'z izohiga qo'ygani va kanalga obuna bo'lmaganlarniki hisoblanmaydi. Teng bo'lsa, oldin yozilgan izoh yutadi.

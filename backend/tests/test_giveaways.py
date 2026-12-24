@@ -276,3 +276,16 @@ def test_anyone_can_ask_for_the_rules(db, monkeypatch):
     assert "Konkurs qoidalari" in fake.sent[-1][2]
     # asking does not make anyone a participant
     assert db.query(GroupComment).filter(GroupComment.message_id.in_([11, 12, 13])).count() == 0
+
+
+def test_talking_to_riko_is_not_an_entry(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    run(db, fake, monkeypatch, comment(11, 1, "Riko"))
+    run(db, fake, monkeypatch, comment(12, 1, "@riko_test_bot salom"))
+    to_riko = comment(13, 1, "Ha malades")
+    to_riko["reply_to_message"] = {"message_id": 99, "from": {"username": "riko_test_bot"}}
+    run(db, fake, monkeypatch, to_riko)
+    run(db, fake, monkeypatch, comment(14, 1, "Alkimyogar"))      # the real entry
+    t = giveaways.tally(db, db.query(GroupThread).one(), set())
+    assert [c.message_id for c in t.eligible] == [14] and t.doubled == 0
