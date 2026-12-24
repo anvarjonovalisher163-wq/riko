@@ -202,19 +202,31 @@ def setup_reactions(db, fake, monkeypatch):
     run(db, fake, monkeypatch, post())
     for mid, uid in ((11, 1), (12, 2), (13, 3)):
         run(db, fake, monkeypatch, comment(mid, uid))
-    for upd in (react(11, 50, "❤", "🔥"), react(11, 51, "👍"),        # 11: two people (several emoji count once)
-                react(12, 50, "❤"), react(12, 51, "❤"), react(12, 52, "❤"),   # 12: three, one not subscribed
-                react(12, 2, "❤"),                                        # own comment: ignored
+    for upd in (react(11, 50, "❤", "🔥", "👍"), react(11, 51, "👍"),  # 11: four (one person's three count as three)
+                react(12, 50, "❤"), react(12, 51, "❤"), react(12, 52, "❤"),   # 12: three
+                react(12, 2, "❤", "🔥"),                                  # own comment: ignored
                 react(13, 50, "❤"), react(13, 50)):                      # 13: reaction taken back
         giveaways.record_reaction(db, upd)
 
 
-def test_reactions_are_counted_per_person_without_self_or_unsubscribed(db, monkeypatch):
-    fake = FakeTG(subscribed={1, 2, 3, 50, 51})
+def test_every_reaction_counts_except_on_your_own_comment(db, monkeypatch):
+    fake = FakeTG(subscribed={1, 2, 3})
     setup_reactions(db, fake, monkeypatch)
     t = db.query(GroupThread).one()
     scores = asyncio.run(giveaways.reaction_scores(db, t, giveaways.tally(db, t, {ADMIN})))
-    assert [(c.message_id, n) for c, n in scores] == [(11, 2), (12, 2), (13, 0)]   # tie: earlier wins
+    assert [(c.message_id, n) for c, n in scores] == [(11, 4), (12, 3), (13, 0)]
+
+
+def test_reaction_tie_goes_to_the_earlier_comment(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    run(db, fake, monkeypatch, comment(11, 1))
+    run(db, fake, monkeypatch, comment(12, 2))
+    giveaways.record_reaction(db, react(12, 50, "❤"))
+    giveaways.record_reaction(db, react(11, 51, "❤"))
+    t = db.query(GroupThread).one()
+    scores = asyncio.run(giveaways.reaction_scores(db, t, giveaways.tally(db, t, set())))
+    assert [c.message_id for c, _ in scores] == [11, 12]
 
 
 def test_top_and_golib_reaksiya(db, monkeypatch):
@@ -222,11 +234,11 @@ def test_top_and_golib_reaksiya(db, monkeypatch):
     setup_reactions(db, fake, monkeypatch)
     run(db, fake, monkeypatch, comment(20, ADMIN, "/top"))
     top = fake.sent[-1][2]
-    assert top.index("№2") < top.index("№1") and "3 ta" in top and "№3" not in top
+    assert top.index("№1") < top.index("№2") and "4 ta" in top and "№3" not in top
     run(db, fake, monkeypatch, comment(21, ADMIN, "/golib reaksiya"))
-    assert fake.sent[-1][1] == 12 and "3 ta reaksiya" in fake.sent[-1][2]
+    assert fake.sent[-1][1] == 11 and "4 ta reaksiya" in fake.sent[-1][2]
     run(db, fake, monkeypatch, comment(22, ADMIN, "/golib reaksiya"))   # next best, never the same twice
-    assert fake.sent[-1][1] == 11
+    assert fake.sent[-1][1] == 12
 
 
 def test_reactions_outside_comment_threads_are_ignored(db, monkeypatch):
