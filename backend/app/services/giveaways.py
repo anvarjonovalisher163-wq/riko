@@ -40,6 +40,7 @@ log = logging.getLogger(__name__)
 
 TAG = "#konkurs"
 COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat", "top", "qoidalar"}
+RULE_WORDS = ("qoida", "shart", "правил", "услови")   # "Riko, konkurs shartlari qanday?"
 PUBLIC = {"qoidalar"}          # anyone may ask; the rest are for admins
 RULES_COOLDOWN = 60            # seconds between rule posts in one thread
 _rules_sent: dict[tuple[int, int], float] = {}
@@ -325,7 +326,7 @@ async def send_rules(msg: dict, thread: GroupThread | None, now: float | None = 
 def asks_rules(msg: dict) -> bool:
     from . import group_replies
     text = _text(msg).lower()
-    return "qoida" in text and group_replies.is_addressed(msg, get_settings().bot_username)
+    return any(w in text for w in RULE_WORDS) and group_replies.is_addressed(msg, get_settings().bot_username)
 
 
 async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd: str, arg: str) -> None:

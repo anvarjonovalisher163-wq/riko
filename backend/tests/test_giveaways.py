@@ -271,5 +271,8 @@ def test_anyone_can_ask_for_the_rules(db, monkeypatch):
     assert run(db, fake, monkeypatch, comment(13, 3, "Riko, qoidalar qanaqa?"))
     assert "Konkurs qoidalari" in fake.sent[-1][2]
     assert not run(db, fake, monkeypatch, comment(14, 4, "qoidalarni o'qidim"))   # not addressed to Riko
+    giveaways._rules_sent.clear()
+    assert run(db, fake, monkeypatch, comment(15, 5, "Riko konkurs shartlari qanday"))
+    assert "Konkurs qoidalari" in fake.sent[-1][2]
     # asking does not make anyone a participant
     assert db.query(GroupComment).filter(GroupComment.message_id.in_([11, 12, 13])).count() == 0
