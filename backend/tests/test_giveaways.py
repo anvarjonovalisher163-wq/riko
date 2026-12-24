@@ -289,3 +289,22 @@ def test_talking_to_riko_is_not_an_entry(db, monkeypatch):
     run(db, fake, monkeypatch, comment(14, 1, "Alkimyogar"))      # the real entry
     t = giveaways.tally(db, db.query(GroupThread).one(), set())
     assert [c.message_id for c in t.eligible] == [14] and t.doubled == 0
+
+
+def test_a_screenshot_or_an_album_is_one_entry(db, monkeypatch):
+    fake = FakeTG(subscribed={1, 2})
+    run(db, fake, monkeypatch, post())
+    for mid in (11, 12, 13):                     # three screenshots sent as one album
+        m = comment(mid, 1)
+        del m["text"]
+        m.update(photo=[{"file_id": f"p{mid}", "width": 1, "height": 1}], media_group_id="777")
+        run(db, fake, monkeypatch, m)
+    single = comment(14, 2)
+    del single["text"]
+    single["photo"] = [{"file_id": "s", "width": 1, "height": 1}]
+    run(db, fake, monkeypatch, single)
+    t = giveaways.tally(db, db.query(GroupThread).one(), set())
+    assert [c.message_id for c in t.eligible] == [11, 14] and t.doubled == 0
+    run(db, fake, monkeypatch, comment(15, 1, "yana"))   # writing again after the album still counts as twice
+    t = giveaways.tally(db, db.query(GroupThread).one(), set())
+    assert [c.message_id for c in t.eligible] == [14] and t.doubled == 1

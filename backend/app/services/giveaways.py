@@ -139,7 +139,11 @@ def record(db: Session, msg: dict) -> GroupThread | None:
         sid, person = user["id"], True
         name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x)
         uname = user.get("username") or ""
-    db.add(GroupComment(chat_id=chat_id, root_id=thread.root_id, message_id=msg["message_id"], sender_id=sid,
+    album = str(msg.get("media_group_id") or "")[:32]
+    if album and db.query(GroupComment.id).filter_by(chat_id=chat_id, root_id=thread.root_id,
+                                                     sender_id=sid, album=album).first():
+        return thread   # the other pictures of one album are the same comment
+    db.add(GroupComment(chat_id=chat_id, root_id=thread.root_id, message_id=msg["message_id"], sender_id=sid, album=album,
                         is_person=person, name=name[:128], username=uname[:64], text=_text(msg)[:300]))
     db.commit()
     return thread

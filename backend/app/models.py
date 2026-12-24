@@ -163,6 +163,7 @@ class GroupComment(Base):
     message_id: Mapped[int] = mapped_column(BigInteger, index=True)
     sender_id: Mapped[int] = mapped_column(BigInteger)              # user id, or a channel's id when posted as one
     is_person: Mapped[bool] = mapped_column(Boolean, default=True)
+    album: Mapped[str] = mapped_column(String(32), default="")      # media_group_id: an album is one comment
     name: Mapped[str] = mapped_column(String(128), default="")
     username: Mapped[str] = mapped_column(String(64), default="")
     text: Mapped[str] = mapped_column(String(300), default="")

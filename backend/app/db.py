@@ -31,6 +31,7 @@ def init_db() -> None:
 # create_all never alters existing tables; add new nullable/defaulted columns by hand.
 _NEW_COLUMNS = {
     "projects": {"template": "VARCHAR(32) DEFAULT ''", "data": "JSON"},
+    "group_comments": {"album": "VARCHAR(32) DEFAULT ''"},
 }
 
 
