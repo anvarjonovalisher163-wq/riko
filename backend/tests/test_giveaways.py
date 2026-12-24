@@ -190,3 +190,58 @@ def test_webhook_records_comments_without_answering_them(client, monkeypatch, db
     client.post("/tg/hook-secret", headers=hook, json={"update_id": 2, "message": comment(11, 1)})
     assert fake.sent == []
     assert db.query(GroupComment).count() == 1
+
+
+def react(mid, uid, *emoji):
+    return {"chat": {"id": GROUP, "type": "supergroup"}, "message_id": mid, "date": 0,
+            "user": {"id": uid, "first_name": f"R{uid}", "is_bot": False},
+            "old_reaction": [], "new_reaction": [{"type": "emoji", "emoji": e} for e in emoji]}
+
+
+def setup_reactions(db, fake, monkeypatch):
+    run(db, fake, monkeypatch, post())
+    for mid, uid in ((11, 1), (12, 2), (13, 3)):
+        run(db, fake, monkeypatch, comment(mid, uid))
+    for upd in (react(11, 50, "❤", "🔥"), react(11, 51, "👍"),        # 11: two people (several emoji count once)
+                react(12, 50, "❤"), react(12, 51, "❤"), react(12, 52, "❤"),   # 12: three, one not subscribed
+                react(12, 2, "❤"),                                        # own comment: ignored
+                react(13, 50, "❤"), react(13, 50)):                      # 13: reaction taken back
+        giveaways.record_reaction(db, upd)
+
+
+def test_reactions_are_counted_per_person_without_self_or_unsubscribed(db, monkeypatch):
+    fake = FakeTG(subscribed={1, 2, 3, 50, 51})
+    setup_reactions(db, fake, monkeypatch)
+    t = db.query(GroupThread).one()
+    scores = asyncio.run(giveaways.reaction_scores(db, t, giveaways.tally(db, t, {ADMIN})))
+    assert [(c.message_id, n) for c, n in scores] == [(11, 2), (12, 2), (13, 0)]   # tie: earlier wins
+
+
+def test_top_and_golib_reaksiya(db, monkeypatch):
+    fake = FakeTG(subscribed={1, 2, 3, 50, 51, 52})
+    setup_reactions(db, fake, monkeypatch)
+    run(db, fake, monkeypatch, comment(20, ADMIN, "/top"))
+    top = fake.sent[-1][2]
+    assert top.index("№2") < top.index("№1") and "3 ta" in top and "№3" not in top
+    run(db, fake, monkeypatch, comment(21, ADMIN, "/golib reaksiya"))
+    assert fake.sent[-1][1] == 12 and "3 ta reaksiya" in fake.sent[-1][2]
+    run(db, fake, monkeypatch, comment(22, ADMIN, "/golib reaksiya"))   # next best, never the same twice
+    assert fake.sent[-1][1] == 11
+
+
+def test_reactions_outside_comment_threads_are_ignored(db, monkeypatch):
+    fake = FakeTG()
+    run(db, fake, monkeypatch, post())
+    assert not giveaways.record_reaction(db, react(10, 50, "❤"))    # the post itself
+    assert not giveaways.record_reaction(db, react(999, 50, "❤"))   # unknown message
+
+
+def test_webhook_takes_reaction_updates(client, monkeypatch, db):
+    fake = FakeTG()
+    monkeypatch.setattr(tg, "call", fake.call)
+    hook = {"X-Telegram-Bot-Api-Secret-Token": "hook-secret"}
+    client.post("/tg/hook-secret", headers=hook, json={"update_id": 1, "message": post()})
+    client.post("/tg/hook-secret", headers=hook, json={"update_id": 2, "message": comment(11, 1)})
+    client.post("/tg/hook-secret", headers=hook, json={"update_id": 3, "message_reaction": react(11, 50, "❤")})
+    from app.models import CommentReaction
+    assert db.query(CommentReaction).count() == 1

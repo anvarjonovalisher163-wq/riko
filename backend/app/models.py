@@ -167,3 +167,15 @@ class GroupComment(Base):
     username: Mapped[str] = mapped_column(String(64), default="")
     text: Mapped[str] = mapped_column(String(300), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class CommentReaction(Base):
+    """One person's current reaction on a discussion-group comment (one row per emoji)."""
+    __tablename__ = "comment_reactions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    message_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    reactor_id: Mapped[int] = mapped_column(BigInteger)
+    emoji: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

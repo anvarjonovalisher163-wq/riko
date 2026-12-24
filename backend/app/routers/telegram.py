@@ -49,6 +49,10 @@ async def webhook(secret: str, request: Request, background: BackgroundTasks,
                       **({} if ok else {"error_message": "Hisob eskirgan, qaytadan urinib ko'ring"}))
         return {"ok": True}
 
+    if react := update.get("message_reaction"):
+        background.add_task(handle_reaction, react)
+        return {"ok": True}
+
     msg = update.get("message") or {}
     chat_type = (msg.get("chat") or {}).get("type")
     if msg and chat_type in ("group", "supergroup"):
@@ -71,6 +75,16 @@ async def webhook(secret: str, request: Request, background: BackgroundTasks,
     if msg.get("text"):
         background.add_task(handle_text, msg)
     return {"ok": True}
+
+
+async def handle_reaction(upd: dict) -> None:
+    db = SessionLocal()
+    try:
+        giveaways.record_reaction(db, upd)
+    except Exception:  # noqa: BLE001
+        log.exception("reaction handling failed")
+    finally:
+        db.close()
 
 
 async def handle_group_message(msg: dict) -> None:

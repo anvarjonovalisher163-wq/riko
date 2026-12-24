@@ -15,7 +15,14 @@ Admin commands, written in the post's comments:
   /raqam N      show participant №N (a number from any outside random tool)
   /stop         stop counting new comments
   /royxat       send the numbered list of participants
+  /top [n]      the n comments with the most reactions (default 10)
+  /golib reaksiya  the comment with the most reactions wins
+
+Reactions are counted from the moment Riko gets them (Telegram cannot tell a bot the
+reactions a message already had). A person's reaction on their own comment does not
+count, nor does a reaction from anyone not subscribed to the channel.
 """
+import asyncio
 import logging
 import secrets
 from dataclasses import dataclass, field
@@ -25,13 +32,14 @@ from html import escape
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..models import GroupComment, GroupThread, utcnow
+from ..models import CommentReaction, GroupComment, GroupThread, utcnow
 from . import tg
 
 log = logging.getLogger(__name__)
 
 TAG = "#konkurs"
-COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat"}
+COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat", "top"}
+TOP_DEFAULT, TOP_MAX = 10, 30
 KEEP = timedelta(days=14)
 KEEP_GIVEAWAY = timedelta(days=60)
 MAX_WINNERS = 10
@@ -115,6 +123,10 @@ def purge(db: Session) -> int:
     gone = 0
     for t in db.query(GroupThread).all():
         if t.created_at < now - (KEEP_GIVEAWAY if t.giveaway else KEEP):
+            ids = [m for (m,) in db.query(GroupComment.message_id).filter_by(chat_id=t.chat_id, root_id=t.root_id)]
+            if ids:
+                db.query(CommentReaction).filter(CommentReaction.chat_id == t.chat_id,
+                                                 CommentReaction.message_id.in_(ids)).delete(synchronize_session=False)
             gone += db.query(GroupComment).filter_by(chat_id=t.chat_id, root_id=t.root_id).delete()
             db.delete(t)
     db.commit()
@@ -202,6 +214,57 @@ async def say(chat_id: int, reply_to: int, html: str, strict: bool = False) -> b
         return False
 
 
+# ---------- reactions ----------
+
+def reaction_key(r: dict) -> str:
+    if r.get("type") == "emoji":
+        return r.get("emoji", "")
+    if r.get("type") == "custom_emoji":
+        return "custom:" + str(r.get("custom_emoji_id", ""))
+    return r.get("type", "")   # "paid" (Stars)
+
+
+def record_reaction(db: Session, upd: dict) -> bool:
+    """Apply a message_reaction update: the person's reactions on that message become new_reaction."""
+    chat_id, mid = upd["chat"]["id"], upd["message_id"]
+    user = upd.get("user") or {}
+    if not user.get("id") or user.get("is_bot"):
+        return False   # anonymous admins and channels (actor_chat) are not people
+    if not db.query(GroupComment.id).filter_by(chat_id=chat_id, message_id=mid).first():
+        return False   # only comments under channel posts are counted
+    db.query(CommentReaction).filter_by(chat_id=chat_id, message_id=mid, reactor_id=user["id"]).delete()
+    for key in dict.fromkeys(reaction_key(r) for r in upd.get("new_reaction") or []):
+        if key:
+            db.add(CommentReaction(chat_id=chat_id, message_id=mid, reactor_id=user["id"], emoji=key[:64]))
+    db.commit()
+    return True
+
+
+async def reaction_scores(db: Session, thread: GroupThread, t: Tally) -> list[tuple[GroupComment, int]]:
+    """(comment, reactions) for every participant's comment, most first; ties go to the earlier comment.
+
+    One person counts once per comment (several emoji from them are still one), never on their
+    own comment, and only while subscribed to the channel.
+    """
+    ids = {c.message_id: c for c in t.eligible}
+    rows = db.query(CommentReaction).filter(CommentReaction.chat_id == thread.chat_id,
+                                            CommentReaction.message_id.in_(list(ids) or [0])).all()
+    pairs = {(r.message_id, r.reactor_id) for r in rows if r.reactor_id != ids[r.message_id].sender_id}
+    reactors = {rid for _, rid in pairs}
+    gate = asyncio.Semaphore(10)
+
+    async def check(rid: int) -> tuple[int, bool]:
+        async with gate:
+            return rid, await is_subscribed(thread.channel_id, rid)
+
+    subscribed = {rid for rid, ok in await asyncio.gather(*(check(r) for r in reactors)) if ok}
+    score = dict.fromkeys(ids, 0)
+    for mid, rid in pairs:
+        if rid in subscribed:
+            score[mid] += 1
+    return sorted(((ids[m], n) for m, n in score.items()), key=lambda x: (-x[1], x[0].message_id))
+
+
 # ---------- commands ----------
 
 def parse_command(text: str) -> tuple[str, str] | None:
@@ -258,6 +321,39 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
         return
     if not t.eligible:
         await say(chat_id, mid, "Hali ishtirokchi yo'q.")
+        return
+
+    if cmd == "top" or (cmd == "golib" and arg.lower().startswith("reak")):
+        try:
+            scores = await reaction_scores(db, thread, t)
+        except NeedChannelAdmin:
+            await say(chat_id, mid, NEED_ADMIN)
+            return
+        number = {c.message_id: i for i, c in enumerate(t.eligible, 1)}
+        if cmd == "top":
+            n = min(int(arg), TOP_MAX) if arg.isdigit() and int(arg) > 0 else TOP_DEFAULT
+            rows = [f"{i}. №{number[c.message_id]} {who(c)}: {k} ta" for i, (c, k) in enumerate(scores[:n], 1) if k]
+            await say(chat_id, mid, ("🏆 Eng ko'p reaksiya yig'gan izohlar\n" + "\n".join(rows)) if rows
+                      else "Hali hisoblangan reaksiya yo'q.")
+            return
+        done = set(thread.winners or [])
+        for c, k in scores:
+            if not k:
+                break
+            if c.message_id in done:
+                continue
+            try:
+                if not await is_subscribed(thread.channel_id, c.sender_id):
+                    continue
+            except NeedChannelAdmin:
+                await say(chat_id, mid, NEED_ADMIN)
+                return
+            if await say(chat_id, c.message_id, f"🏆 Eng ko'p reaksiya: №{number[c.message_id]}, {who(c)}, {k} ta reaksiya\n"
+                                                f"{summary(t)}", strict=True):
+                thread.winners = list(thread.winners or []) + [c.message_id]
+                db.commit()
+                return
+        await say(chat_id, mid, "Reaksiya yig'gan, shartga to'g'ri keladigan izoh topilmadi.")
         return
 
     if cmd == "raqam":
