@@ -26,10 +26,11 @@ does, three emoji from one person being three.
 """
 import asyncio
 import logging
+import re
 import secrets
 from dataclasses import dataclass, field
 from datetime import timedelta
-from html import escape
+from html import escape, unescape
 
 from sqlalchemy.orm import Session
 
@@ -253,15 +254,21 @@ def summary(t: Tally) -> str:
 
 async def say(chat_id: int, reply_to: int, html: str, strict: bool = False) -> bool:
     """Reply in the thread. strict: fail (False) if the message replied to is gone."""
+    # never cut the HTML: Telegram's 4096 limit counts the visible text, and a cut tag breaks the message
+    params = dict(chat_id=chat_id, disable_web_page_preview=True,
+                  reply_parameters={"message_id": reply_to, "allow_sending_without_reply": not strict})
     try:
-        await tg.call("sendMessage", chat_id=chat_id, text=html[:4096], parse_mode="HTML",
-                      disable_web_page_preview=True,
-                      reply_parameters={"message_id": reply_to, "allow_sending_without_reply": not strict})
+        await tg.call("sendMessage", text=html, parse_mode="HTML", **params)
         return True
     except tg.TelegramError as e:
         if strict and "not found" in str(e).lower():
             return False
-        log.warning("giveaway reply in %s failed: %s", chat_id, e)
+        log.warning("giveaway reply in %s failed, retrying as plain text: %s", chat_id, e)
+    try:   # the words matter more than the links
+        await tg.call("sendMessage", text=unescape(re.sub(r"<[^>]+>", "", html))[:4096], **params)
+        return True
+    except tg.TelegramError as e:
+        log.warning("giveaway plain reply in %s failed: %s", chat_id, e)
         return False
 
 
@@ -514,11 +521,14 @@ async def list_lines(thread: GroupThread, t: Tally) -> list[tuple[str, int]]:
     return out
 
 
-def chunks(lines: list[tuple[str, int]], limit: int = 3800) -> list[str]:
-    """Join HTML lines into messages whose visible text stays under Telegram's limit."""
+LIST_LINES = 40   # per message: each line holds a link (and maybe an @username); keep entities well under Telegram's cap
+
+
+def chunks(lines: list[tuple[str, int]], limit: int = 3500, max_lines: int = LIST_LINES) -> list[str]:
+    """Join HTML lines into messages whose visible text and link count stay under Telegram's limits."""
     parts, cur, size = [], [], 0
     for html, n in lines:
-        if cur and size + n + 1 > limit:
+        if cur and (size + n + 1 > limit or len(cur) >= max_lines):
             parts.append("\n".join(cur))
             cur, size = [], 0
         cur.append(html)

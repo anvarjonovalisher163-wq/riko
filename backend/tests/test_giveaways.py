@@ -320,7 +320,8 @@ def test_ishtirokchilar_posts_the_list_in_the_comments(db, monkeypatch):
     run(db, fake, monkeypatch, comment(999, ADMIN, "/ishtirokchilar"))
     public = [x for x in fake.sent if x[0] == GROUP]
     import re
-    assert 1 < len(public) <= 4 and all(len(re.sub(r"<[^>]+>", "", x[2])) <= 4096 for x in public)
+    assert len(public) == 8 and all(len(re.sub(r"<[^>]+>", "", x[2])) <= 4096 for x in public)
+    assert all(x[2].count("<a ") == x[2].count("</a>") <= 40 for x in public)   # no link cut in half
     text = "".join(x[2] for x in public)
     assert "(300 kishi)" in text and "Ishtirokchi raqam 0</a>" in text and "№300." in text
     run(db, fake, monkeypatch, comment(1000, 5, "/ishtirokchilar"))   # not an admin: nothing
@@ -350,3 +351,16 @@ def test_old_threads_learn_the_post_id_or_fall_back_to_a_group_link(db, monkeypa
     run(db, fake, monkeypatch, later)
     run(db, fake, monkeypatch, comment(21, ADMIN, "/ishtirokchilar"))
     assert 'href="https://t.me/c/2/77?comment=11"' in fake.sent[-1][2]     # private channel -1002 -> c/2
+
+
+def test_a_rejected_html_message_is_resent_as_plain_text(db, monkeypatch):
+    fake = FakeTG()
+    real = fake.call
+
+    async def picky(method, token=None, **p):
+        if method == "sendMessage" and p.get("parse_mode") == "HTML":
+            raise tg.TelegramError("Bad Request: can't parse entities")
+        return await real(method, token, **p)
+    monkeypatch.setattr(tg, "call", picky)
+    assert asyncio.run(giveaways.say(GROUP, 5, '№1. <a href="https://t.me/x/1">Aziz &amp; Co</a>'))
+    assert fake.sent[-1][2] == "№1. Aziz & Co"
