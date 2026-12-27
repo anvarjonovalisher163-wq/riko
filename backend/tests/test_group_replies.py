@@ -138,3 +138,54 @@ def test_ai_group_reply_gets_context_and_room_to_think(monkeypatch):
         return ""
     monkeypatch.setattr(free, "complete", empty)
     assert asyncio.run(group_replies.answer("Riko salom", "Ali"))   # falls back to a fixed reply
+
+
+def test_lexicon_is_large_and_well_formed():
+    data = group_replies._rules()
+    keys = [group_replies.normalize(k.lstrip("=")) for r in data["rules"] for k in r["keywords"]]
+    assert len(set(keys)) >= 1000
+    assert all(r["replies"] for r in data["rules"])
+
+
+def test_spelling_variants_match_one_topic():
+    for text in ["Riko qalaysan", "riko qalesan", "Riko tuzukmisan", "riko yaxshimisiz", "Рико как дела", "riko qalaaaysan?"]:
+        assert [r["id"] for r in group_replies.matched_rules(text)] == ["qalay"], text
+
+
+def test_every_topic_in_a_message_gets_an_answer_in_order():
+    ids = [r["id"] for r in group_replies.matched_rules("Assalomu alaykum riko qalesan")]
+    assert ids == ["salom", "qalay"]
+    ids = [r["id"] for r in group_replies.matched_rules("Riko rahmat, xayr")]
+    assert ids == ["rahmat", "xayr"]
+    text, _ = group_replies.pick_reply("Assalomu alaykum riko qalesan", "Ali", random.Random(0))
+    assert text.count("Ali") == 1          # the name is said once, not in every part
+
+
+def test_longer_keyword_wins_and_weak_topics_step_back():
+    assert [r["id"] for r in group_replies.matched_rules("Riko seni yaxshi ko'raman")] == ["sevgi"]
+    assert [r["id"] for r in group_replies.matched_rules("Riko ha")] == ["ha"]                  # weak, alone
+    assert [r["id"] for r in group_replies.matched_rules("Riko ha, rahmat")] == ["rahmat"]      # weak drops out
+    assert [r["id"] for r in group_replies.matched_rules("Riko nima gaplar")] == ["nimagap"]
+    assert [r["id"] for r in group_replies.matched_rules("Riko qayerliksan")] == ["qayerlik"]
+
+
+def test_time_math_and_riddles():
+    text, _ = group_replies.pick_reply("Riko soat necha", "Ali", random.Random(0))
+    assert "Toshkentda hozir soat" in text and "{" not in text
+    text, _ = group_replies.pick_reply("Riko 12*7 nechchi bo'ladi", "Ali", random.Random(0))
+    assert text.startswith("Ali, 12*7 = 84") and "Kelishdik" not in text
+    assert group_replies.arithmetic("o'qish yili 2024-2025") is None
+    group_replies._riddles.clear()
+    assert group_replies.matched_rules("Riko bilmadim", chat_id=9) == [] or \
+        all(not r.get("riddle_answer") for r in group_replies.matched_rules("Riko bilmadim", chat_id=9))
+    q, _ = group_replies.pick_reply("Riko topishmoq ayt", "Ali", random.Random(0), chat_id=9)
+    assert q.startswith("Topishmoq:")
+    answer = group_replies._riddles[9]
+    text, _ = group_replies.pick_reply("Riko bilmadim", "Ali", random.Random(0), chat_id=9)
+    assert answer in text and 9 not in group_replies._riddles
+
+
+def test_a_reply_is_not_repeated_right_away():
+    group_replies._recent.clear()
+    seen = [group_replies.pick_reply("Riko rahmat", "Ali", random.Random(i))[0] for i in range(4)]
+    assert len(set(seen)) == 4

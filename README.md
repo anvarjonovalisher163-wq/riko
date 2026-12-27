@@ -91,6 +91,10 @@ cd /opt/riko/backend && sudo -u riko ../.venv/bin/python -m scripts.make_emoji_p
 
 Emojilar ko'rinishi uchun bot egasida Telegram Premium bo'lishi kerak (Bot API 9.4). Premium bo'lmasa, oddiy emoji chiqadi.
 
+## Guruhda gaplashish
+
+Guruh va izohlarda "Riko" deb murojaat qilinsa, Riko AI bilan javob beradi. AI ulanmagan yoki xato bersa, `backend/app/prompts/group_replies.json` lug'atidan javob tanlaydi: 100 dan ortiq mavzu, 2000 dan ortiq kalit so'z. Yozilish farqlari (kirill/lotin, o'/o, x/h, "salooom") o'zi taniladi. Xabardagi har bir mavzuga tartib bilan javob beriladi ("Assalomu alaykum, qalaysan?" — salom ham, hol-ahvol ham). Soat va sanani aytadi, oddiy misollarni hisoblaydi (`12*7 nechchi bo'ladi`), hazil, fakt, ertak va topishmoq aytadi.
+
 ## Konkurslar (kanal izohlarida)
 
 Riko kanalning muhokama guruhida admin bo'lsa, har bir post izohlarini 14 kun (konkurs postlarini 60 kun) saqlaydi.
