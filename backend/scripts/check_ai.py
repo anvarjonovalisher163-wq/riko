@@ -14,12 +14,16 @@ async def main() -> None:
     if not cfg:
         print("Natija: tekin AI ulanmagan, guruhda tayyor javoblar ishlatiladi.")
         return
-    print("Model:", cfg[2])
+    print("Modellar (navbat bilan):", ", ".join(free.models()))
     try:
         text = await free.complete("Qisqa javob ber.", "Salom, qalaysan?", max_tokens=2500)
     except Exception as e:  # noqa: BLE001
-        print("Natija: XATO ->", type(e).__name__, str(e)[:400])
+        body = getattr(e, "body", None)
+        print("Natija: XATO ->", type(e).__name__, str(e)[:300])
+        if body:
+            print("Tafsilot:", str(body)[:600])
         return
+    print("Javob bergan model:", free.last_model)
     print("Natija:", "OK ->" if text else "BO'SH JAVOB", text[:200])
 
 

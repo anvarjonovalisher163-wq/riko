@@ -197,3 +197,32 @@ def test_emoji_only_messages_have_a_mood():
     assert [r["id"] for r in group_replies.matched_rules("Riko ❤️❤️")] == ["sevgi"]
     assert [r["id"] for r in group_replies.matched_rules("Riko mengayam kitob")] == ["kitob"]
     assert [r["id"] for r in group_replies.matched_rules("Riko nima gaplar 😁")] == ["nimagap", "xursand"]
+
+
+def test_free_ai_moves_to_the_next_model_on_a_rate_limit(monkeypatch):
+    import asyncio
+
+    import httpx
+    import openai
+
+    from app.llm import free
+    monkeypatch.setattr(free, "config", lambda: ("https://x/", "k", "main-model"))
+    monkeypatch.setattr(free, "models", lambda: ["main-model", "lite-model"])
+    free._cool_until.clear()
+    calls = []
+
+    class Fake:
+        class chat:
+            class completions:
+                @staticmethod
+                async def create(model, **kw):
+                    calls.append(model)
+                    if model == "main-model":
+                        req = httpx.Request("POST", "https://x/")
+                        raise openai.RateLimitError("429", response=httpx.Response(429, request=req), body=None)
+                    msg = type("M", (), {"content": "salom"})
+                    return type("R", (), {"choices": [type("C", (), {"message": msg})]})
+    monkeypatch.setattr(free, "client", lambda timeout=60: Fake)
+    assert asyncio.run(free.complete("s", "u", max_tokens=100)) == "salom"
+    assert asyncio.run(free.complete("s", "u", max_tokens=100)) == "salom"
+    assert calls == ["main-model", "lite-model", "lite-model"]   # the limited model rests
