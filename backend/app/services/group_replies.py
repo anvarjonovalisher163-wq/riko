@@ -83,8 +83,38 @@ def normalize(text: str) -> str:
     return re.sub(r"([a-z])\1+", r"\1", s).strip()
 
 
+# emoji carry the mood of short messages ("Riko 😭"): read them as the words they stand for
+EMOJI_WORDS = {
+    "xafaman": "😭😢🥺😞😔😿💔☹🙁😥😓",
+    "haha": "😂🤣😹😆😅",
+    "xursandman": "😁😄😃😀😊🙂☺🥳🤩😎",
+    "sevaman": "❤🧡💛💚💙💜🖤🤍🤎💕💞💓💗💖💘😍🥰😘😻",
+    "zor": "👍👏🔥💯🏆⭐🌟✨💪",
+    "rahmat": "🙏",
+    "salom": "👋🤝",
+    "jahlim": "😡😠🤬👿💢",
+    "uyqum keldi": "😴💤🥱",
+    "hayronman": "😮😲😯🤯😱🙀",
+    "nega": "🤔🧐❓❔",
+    "uyat": "🤦🙈😳",
+    "sovuq": "🥶❄⛄",
+    "issiq": "🥵",
+    "kasalman": "🤒🤧😷🤕",
+    "choy": "☕🍵",
+    "ovqat": "🍕🍔🍟🌭🍜🍲🍛🍰🎂🍫🍩🍪",
+    "musiqa": "🎵🎶🎧🎤🎸",
+    "tabrik": "🎉🎊🎁🎈",
+    "kitob": "📚📖📕📗📘",
+}
+_EMOJI = {ch: word for word, chars in EMOJI_WORDS.items() for ch in chars}
+
+
+def _emoji_to_words(text: str) -> str:
+    return "".join(f" {_EMOJI[ch]} " if ch in _EMOJI else ch for ch in text)
+
+
 def _without_riko(text: str) -> str:
-    text = re.sub(r"@\w+", " ", text)
+    text = _emoji_to_words(re.sub(r"@\w+", " ", text))
     return re.sub(r"(?<![a-z0-9])riko[a-z]*", " ", normalize(text)).strip()
 
 

@@ -189,3 +189,11 @@ def test_a_reply_is_not_repeated_right_away():
     group_replies._recent.clear()
     seen = [group_replies.pick_reply("Riko rahmat", "Ali", random.Random(i))[0] for i in range(4)]
     assert len(set(seen)) == 4
+
+
+def test_emoji_only_messages_have_a_mood():
+    assert [r["id"] for r in group_replies.matched_rules("Riko 😭")] == ["xafa"]
+    assert [r["id"] for r in group_replies.matched_rules("Riko😁")] == ["xursand"]
+    assert [r["id"] for r in group_replies.matched_rules("Riko ❤️❤️")] == ["sevgi"]
+    assert [r["id"] for r in group_replies.matched_rules("Riko mengayam kitob")] == ["kitob"]
+    assert [r["id"] for r in group_replies.matched_rules("Riko nima gaplar 😁")] == ["nimagap", "xursand"]
