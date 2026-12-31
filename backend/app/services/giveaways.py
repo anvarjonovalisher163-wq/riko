@@ -41,7 +41,7 @@ from . import tg
 log = logging.getLogger(__name__)
 
 TAG = "#konkurs"
-COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat", "ishtirokchilar", "top", "qoidalar"}
+COMMANDS = {"konkurs", "golib", "raqam", "stop", "royxat", "ishtirokchilar", "top", "reaksiya", "qoidalar"}
 RULE_WORDS = ("qoida", "shart", "правил", "услови")   # "Riko, konkurs shartlari qanday?"
 PUBLIC = {"qoidalar"}          # anyone may ask; the rest are for admins
 RULES_COOLDOWN = 60            # seconds between rule posts in one thread
@@ -226,7 +226,15 @@ async def admin_ids(chat_id: int) -> set[int]:
     return {a["user"]["id"] for a in admins}
 
 
+def need_admin(e: Exception) -> str:
+    """The fix to make, with Telegram's own words, so a different cause shows itself."""
+    log.warning("channel subscription check failed: %s", e)
+    return f"{NEED_ADMIN}\n\n<i>Telegram javobi: {escape(str(e))[:200]}</i>"
+
+
 async def is_subscribed(channel_id: int, user_id: int) -> bool:
+    if not channel_id:
+        raise NeedChannelAdmin("bu post qaysi kanaldan kelgani aniqlanmadi")
     try:
         m = await tg.call("getChatMember", chat_id=channel_id, user_id=user_id)
     except tg.TelegramError as e:
@@ -401,14 +409,14 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
         await say(chat_id, mid, "Hali ishtirokchi yo'q.")
         return
 
-    if cmd == "top" or (cmd == "golib" and arg.lower().startswith("reak")):
+    if cmd in ("top", "reaksiya") or (cmd == "golib" and arg.lower().startswith("reak")):
         try:
             scores = await reaction_scores(db, thread, t)
-        except NeedChannelAdmin:
-            await say(chat_id, mid, NEED_ADMIN)
+        except NeedChannelAdmin as e:
+            await say(chat_id, mid, need_admin(e))
             return
         number = {c.message_id: i for i, c in enumerate(t.eligible, 1)}
-        if cmd == "top":
+        if cmd in ("top", "reaksiya"):
             n = min(int(arg), TOP_MAX) if arg.isdigit() and int(arg) > 0 else TOP_DEFAULT
             rows = [f"{i}. №{number[c.message_id]} {who(c)}: {k} ta" for i, (c, k) in enumerate(scores[:n], 1) if k]
             await say(chat_id, mid, ("🏆 Eng ko'p reaksiya yig'gan izohlar\n" + "\n".join(rows)) if rows
@@ -423,8 +431,8 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
             try:
                 if not await is_subscribed(thread.channel_id, c.sender_id):
                     continue
-            except NeedChannelAdmin:
-                await say(chat_id, mid, NEED_ADMIN)
+            except NeedChannelAdmin as e:
+                await say(chat_id, mid, need_admin(e))
                 return
             if await say(chat_id, c.message_id, f"🏆 Eng ko'p reaksiya: №{number[c.message_id]}, {who(c)}, {k} ta reaksiya\n"
                                                 f"{summary(t)}", strict=True):
@@ -442,8 +450,8 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
         c = t.eligible[n - 1]
         try:
             ok = await is_subscribed(thread.channel_id, c.sender_id)
-        except NeedChannelAdmin:
-            await say(chat_id, mid, NEED_ADMIN)
+        except NeedChannelAdmin as e:
+            await say(chat_id, mid, need_admin(e))
             return
         if not ok:
             await say(chat_id, mid, f"№{n}: {who(c)} kanalga obuna emas, boshqa raqam oling.")
@@ -465,8 +473,8 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
             if not await is_subscribed(thread.channel_id, c.sender_id):
                 skipped.append(f"№{number[c.message_id]} obuna emas")
                 continue
-        except NeedChannelAdmin:
-            await say(chat_id, mid, NEED_ADMIN)
+        except NeedChannelAdmin as e:
+            await say(chat_id, mid, need_admin(e))
             return
         place = f"{len(won) + 1}-g'olib" if want > 1 else "G'olib"
         if await say(chat_id, c.message_id, f"🎉 {place}: №{number[c.message_id]}, {who(c)}\n{summary(t)}", strict=True):
