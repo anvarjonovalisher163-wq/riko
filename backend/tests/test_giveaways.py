@@ -389,3 +389,10 @@ def test_flood_limit_is_waited_out_and_answers_are_cached(monkeypatch):
     assert asyncio.run(giveaways.is_subscribed(CHANNEL, 77))
     assert asyncio.run(giveaways.is_subscribed(CHANNEL, 77))
     assert calls == ["getChatMember", "getChatMember"]          # one retry, then the cache
+
+
+def test_member_not_found_means_not_subscribed(monkeypatch):
+    async def gone(method, token=None, **p):
+        raise tg.TelegramError("Bad Request: member not found")
+    monkeypatch.setattr(tg, "call", gone)
+    assert asyncio.run(giveaways.is_subscribed(CHANNEL, 78)) is False

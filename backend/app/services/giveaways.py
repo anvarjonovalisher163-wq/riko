@@ -234,6 +234,9 @@ def need_admin(e: Exception) -> str:
     return f"{NEED_ADMIN}\n\n<i>Telegram javobi: {escape(str(e))[:200]}</i>"
 
 
+# Telegram's ways of saying "this person is not in the channel" (not an error of ours)
+NOT_MEMBER = ("user not found", "member not found", "participant_id_invalid", "user_not_participant",
+              "not a member", "user_id_invalid")
 _member_cache: dict[tuple[int, int], tuple[float, bool]] = {}
 MEMBER_CACHE_SECONDS = 600
 
@@ -251,7 +254,7 @@ async def is_subscribed(channel_id: int, user_id: int) -> bool:
             break
         except tg.TelegramError as e:
             text = str(e).lower()
-            if "user not found" in text or "participant_id_invalid" in text:
+            if any(x in text for x in NOT_MEMBER):
                 _member_cache[key] = (now, False)
                 return False
             wait = re.search(r"retry after (\d+)", text)
