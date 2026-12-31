@@ -28,10 +28,12 @@ import asyncio
 import logging
 import re
 import secrets
+import time
 from dataclasses import dataclass, field
 from datetime import timedelta
 from html import escape, unescape
 
+import httpx
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -232,18 +234,51 @@ def need_admin(e: Exception) -> str:
     return f"{NEED_ADMIN}\n\n<i>Telegram javobi: {escape(str(e))[:200]}</i>"
 
 
+_member_cache: dict[tuple[int, int], tuple[float, bool]] = {}
+MEMBER_CACHE_SECONDS = 600
+
+
 async def is_subscribed(channel_id: int, user_id: int) -> bool:
+    """getChatMember on the channel. Telegram's flood limit (429) is waited out, answers are kept 10 minutes."""
     if not channel_id:
         raise NeedChannelAdmin("bu post qaysi kanaldan kelgani aniqlanmadi")
-    try:
-        m = await tg.call("getChatMember", chat_id=channel_id, user_id=user_id)
-    except tg.TelegramError as e:
-        text = str(e).lower()
-        if "user not found" in text or "participant_id_invalid" in text:
-            return False
-        raise NeedChannelAdmin(str(e)) from e
-    return m.get("status") in ("creator", "administrator", "member") or bool(
+    key, now = (channel_id, user_id), time.monotonic()
+    if key in _member_cache and now - _member_cache[key][0] < MEMBER_CACHE_SECONDS:
+        return _member_cache[key][1]
+    for attempt in range(4):
+        try:
+            m = await tg.call("getChatMember", chat_id=channel_id, user_id=user_id)
+            break
+        except tg.TelegramError as e:
+            text = str(e).lower()
+            if "user not found" in text or "participant_id_invalid" in text:
+                _member_cache[key] = (now, False)
+                return False
+            wait = re.search(r"retry after (\d+)", text)
+            if ("too many requests" in text or wait) and attempt < 3:
+                await asyncio.sleep(min(int(wait.group(1)) if wait else 2, 30) + 0.5)
+                continue
+            raise NeedChannelAdmin(str(e)) from e
+        except httpx.HTTPError as e:   # a network hiccup, not a missing right
+            if attempt < 3:
+                await asyncio.sleep(1)
+                continue
+            raise NeedChannelAdmin(f"tarmoq xatosi: {e}") from e
+    ok = m.get("status") in ("creator", "administrator", "member") or bool(
         m.get("status") == "restricted" and m.get("is_member"))
+    _member_cache[key] = (now, ok)
+    return ok
+
+
+async def channel_of(db: Session, thread: GroupThread) -> int:
+    """The channel the post came from; for threads stored without it, the group's linked channel."""
+    if not thread.channel_id:
+        try:
+            thread.channel_id = (await tg.call("getChat", chat_id=thread.chat_id)).get("linked_chat_id") or 0
+            db.commit()
+        except tg.TelegramError:
+            pass
+    return thread.channel_id
 
 
 def who(c: GroupComment) -> str:
@@ -316,11 +351,12 @@ async def reaction_scores(db: Session, thread: GroupThread, t: Tally) -> list[tu
     rows = [r for r in db.query(CommentReaction).filter(CommentReaction.chat_id == thread.chat_id,
                                                         CommentReaction.message_id.in_(list(ids) or [0]))
             if r.reactor_id != ids[r.message_id].sender_id]
-    gate = asyncio.Semaphore(10)
+    gate = asyncio.Semaphore(4)   # gentle with Telegram's flood limit
+    channel = await channel_of(db, thread)
 
     async def check(rid: int) -> tuple[int, bool]:
         async with gate:
-            return rid, await is_subscribed(thread.channel_id, rid)
+            return rid, await is_subscribed(channel, rid)
 
     subscribed = {rid for rid, ok in await asyncio.gather(*(check(r) for r in {r.reactor_id for r in rows})) if ok}
     score = dict.fromkeys(ids, 0)
@@ -429,7 +465,7 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
             if c.message_id in done:
                 continue
             try:
-                if not await is_subscribed(thread.channel_id, c.sender_id):
+                if not await is_subscribed(await channel_of(db, thread), c.sender_id):
                     continue
             except NeedChannelAdmin as e:
                 await say(chat_id, mid, need_admin(e))
@@ -449,7 +485,7 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
         n = int(arg)
         c = t.eligible[n - 1]
         try:
-            ok = await is_subscribed(thread.channel_id, c.sender_id)
+            ok = await is_subscribed(await channel_of(db, thread), c.sender_id)
         except NeedChannelAdmin as e:
             await say(chat_id, mid, need_admin(e))
             return
@@ -470,7 +506,7 @@ async def handle_command(db: Session, msg: dict, thread: GroupThread | None, cmd
         if len(won) >= want:
             break
         try:
-            if not await is_subscribed(thread.channel_id, c.sender_id):
+            if not await is_subscribed(await channel_of(db, thread), c.sender_id):
                 skipped.append(f"№{number[c.message_id]} obuna emas")
                 continue
         except NeedChannelAdmin as e:

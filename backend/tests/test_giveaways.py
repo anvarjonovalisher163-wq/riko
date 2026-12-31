@@ -1,3 +1,4 @@
+import pytest
 import asyncio
 
 from app.models import GroupComment, GroupThread
@@ -41,6 +42,11 @@ def post(mid=10, text="Kitob o'yini! Shart: sevimli kitobingizni yozing #konkurs
 def comment(mid, uid, text="Alkimyogar", root=10, name=None):
     return {"message_id": mid, "chat": {"id": GROUP, "type": "supergroup"}, "message_thread_id": root,
             "from": {"id": uid, "first_name": name or f"U{uid}", "is_bot": False}, "text": text}
+
+
+@pytest.fixture(autouse=True)
+def fresh_member_cache():
+    giveaways._member_cache.clear()
 
 
 def run(db, fake, monkeypatch, msg):
@@ -364,3 +370,22 @@ def test_a_rejected_html_message_is_resent_as_plain_text(db, monkeypatch):
     monkeypatch.setattr(tg, "call", picky)
     assert asyncio.run(giveaways.say(GROUP, 5, '№1. <a href="https://t.me/x/1">Aziz &amp; Co</a>'))
     assert fake.sent[-1][2] == "№1. Aziz & Co"
+
+
+def test_flood_limit_is_waited_out_and_answers_are_cached(monkeypatch):
+    giveaways._member_cache.clear()
+    calls = []
+
+    async def flaky(method, token=None, **p):
+        calls.append(method)
+        if len(calls) == 1:
+            raise tg.TelegramError("Too Many Requests: retry after 0")
+        return {"status": "member"}
+
+    async def no_sleep(_):
+        return None
+    monkeypatch.setattr(tg, "call", flaky)
+    monkeypatch.setattr(giveaways.asyncio, "sleep", no_sleep)
+    assert asyncio.run(giveaways.is_subscribed(CHANNEL, 77))
+    assert asyncio.run(giveaways.is_subscribed(CHANNEL, 77))
+    assert calls == ["getChatMember", "getChatMember"]          # one retry, then the cache
